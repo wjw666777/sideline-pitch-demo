@@ -1,0 +1,43 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/booking/booking",
+    "pages/orders/orders",
+    "pages/profile/profile",
+    "pages/confirm/confirm",
+    "pages/payment/payment",
+    "pages/success/success",
+    "pages/order-detail/order-detail",
+    "pages/login/login",
+    "pages/admin-login/admin-login",
+    "pages/admin-dashboard/admin-dashboard",
+    "pages/admin-orders/admin-orders",
+    "pages/admin-schedule/admin-schedule",
+    "pages/admin-pitches/admin-pitches",
+    "pages/admin-venue/admin-venue",
+    "pages/admin-users/admin-users",
+    "pages/admin-settings/admin-settings"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#0e4634",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "边线·足球公园",
+    "backgroundColor": "#f5f3eb",
+    "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#6f786f",
+    "selectedColor": "#0e4634",
+    "backgroundColor": "#fffef9",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页" },
+      { "pagePath": "pages/booking/booking", "text": "订场" },
+      { "pagePath": "pages/orders/orders", "text": "订单" },
+      { "pagePath": "pages/profile/profile", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

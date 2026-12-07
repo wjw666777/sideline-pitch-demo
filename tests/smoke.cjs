@@ -1,0 +1,196 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const baseUrl = process.env.BASE_URL || "http://127.0.0.1:4173";
+const screenshotDir = "/tmp/sideline-demo-screens";
+fs.mkdirSync(screenshotDir, { recursive: true });
+
+async function expectText(page, text, options = {}) {
+  await page.getByText(text, options).first().waitFor({ state: "visible" });
+}
+
+(async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  });
+  const context = await browser.newContext({ locale: "zh-CN" });
+  const errors = [];
+
+  const watchErrors = (scope, page) => {
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(`${scope} console: ${message.text()}`);
+    });
+    page.on("pageerror", (error) => errors.push(`${scope} pageerror: ${error.message}`));
+  };
+
+  const launchPage = await context.newPage();
+  watchErrors("launch", launchPage);
+  await launchPage.setViewportSize({ width: 1440, height: 1000 });
+  await launchPage.goto(baseUrl, { waitUntil: "networkidle" });
+  assert.equal(await launchPage.title(), "边线球场 · 订场 Demo");
+  await launchPage.getByRole("link", { name: "进入用户端" }).waitFor();
+  await launchPage.getByRole("link", { name: "进入运营后台" }).waitFor();
+  await launchPage.screenshot({
+    path: path.join(screenshotDir, "01-launch.png"),
+    fullPage: true,
+  });
+
+  const userPage = await context.newPage();
+  watchErrors("user", userPage);
+  await userPage.setViewportSize({ width: 390, height: 844 });
+  await userPage.goto(`${baseUrl}/user/index.html`, { waitUntil: "networkidle" });
+  await expectText(userPage, "边线·足球公园", { exact: true });
+  await expectText(userPage, "查看空场", { exact: true });
+  await userPage.screenshot({
+    path: path.join(screenshotDir, "02-user-home.png"),
+    fullPage: true,
+  });
+
+  await userPage.getByRole("button", { name: "查看空场" }).click();
+  await expectText(userPage, "可预约时段");
+  const firstSlot = userPage.locator(".slot-button:not([disabled])").first();
+  await firstSlot.click();
+  const confirmButton = userPage.getByRole("button", { name: "去确认" });
+  await confirmButton.waitFor();
+  assert.equal(await confirmButton.isEnabled(), true);
+  await userPage.screenshot({
+    path: path.join(screenshotDir, "03-user-booking.png"),
+    fullPage: true,
+  });
+
+  await confirmButton.click();
+  await expectText(userPage, "预订人信息");
+  await userPage.locator('input[name="team"]').fill("自动验收 FC");
+  await userPage.locator('textarea[name="note"]').fill("确认双端数据同步");
+  await userPage.screenshot({
+    path: path.join(screenshotDir, "04-user-confirm.png"),
+    fullPage: true,
+  });
+  await userPage.locator('button[form="booking-confirm-form"]').click();
+  await expectText(userPage, "确认支付");
+  await userPage.getByRole("button", { name: /微信支付/ }).click();
+  await expectText(userPage, "预订成功");
+  await userPage.screenshot({
+    path: path.join(screenshotDir, "05-user-success.png"),
+    fullPage: true,
+  });
+
+  await userPage.getByRole("button", { name: /查看凭证/ }).click();
+  await expectText(userPage, "订单信息");
+  const orderNo = await userPage
+    .locator(".voucher-info")
+    .nth(1)
+    .locator("strong")
+    .innerText();
+  assert.match(orderNo, /^SID/);
+  await userPage.screenshot({
+    path: path.join(screenshotDir, "06-user-voucher.png"),
+    fullPage: true,
+  });
+  await userPage.evaluate(() => {
+    location.hash = "orders";
+  });
+  await expectText(userPage, "我的订单", { exact: true });
+  await userPage.locator(".order-card").first().waitFor();
+  await userPage.evaluate(() => {
+    location.hash = "profile";
+  });
+  await expectText(userPage, "累计订场", { exact: true });
+  await userPage.screenshot({
+    path: path.join(screenshotDir, "12-user-profile.png"),
+    fullPage: true,
+  });
+  await userPage.getByRole("button", { name: /我的订单/ }).click();
+  await expectText(userPage, "我的订单", { exact: true });
+  await userPage.locator(".order-card").first().waitFor();
+  await userPage.evaluate(() => {
+    location.hash = "login";
+  });
+  await expectText(userPage, "登录边线球场", { exact: true });
+
+  const adminPage = await context.newPage();
+  watchErrors("admin", adminPage);
+  await adminPage.setViewportSize({ width: 1440, height: 1000 });
+  await adminPage.goto(`${baseUrl}/admin/index.html`, { waitUntil: "networkidle" });
+  await expectText(adminPage, "欢迎回来", { exact: true });
+  await adminPage.screenshot({
+    path: path.join(screenshotDir, "07-admin-login.png"),
+    fullPage: true,
+  });
+  await adminPage.getByRole("button", { name: /进入运营台/ }).click();
+  await expectText(adminPage, "下午好，周教练");
+  await adminPage.screenshot({
+    path: path.join(screenshotDir, "08-admin-overview.png"),
+    fullPage: true,
+  });
+
+  await adminPage.getByRole("button", { name: "订单管理" }).click();
+  await expectText(adminPage, "订单管理", { exact: true });
+  await adminPage.locator("#order-search").fill(orderNo);
+  await expectText(adminPage, orderNo, { exact: true });
+  await adminPage.screenshot({
+    path: path.join(screenshotDir, "09-admin-orders.png"),
+    fullPage: true,
+  });
+
+  await adminPage.getByRole("button", { name: "排期管理" }).click();
+  await expectText(adminPage, "排期管理", { exact: true });
+  await adminPage.screenshot({
+    path: path.join(screenshotDir, "10-admin-schedule.png"),
+    fullPage: true,
+  });
+  const availableSlot = adminPage.locator(".slot-cell.is-available").first();
+  const changedSlot = await availableSlot.evaluate((element) => ({ ...element.dataset }));
+  await availableSlot.click();
+  await adminPage.locator(".toast").first().waitFor();
+  await userPage.evaluate(({ date, pitch, time }) => {
+    location.hash = `booking?date=${date}&pitch=${pitch}`;
+    location.reload();
+  }, changedSlot);
+  const syncedSlot = userPage.locator(
+    `.slot-button[data-date="${changedSlot.date}"][data-pitch="${changedSlot.pitch}"][data-time="${changedSlot.time}"]`
+  );
+  await syncedSlot.waitFor();
+  assert.equal(await syncedSlot.isDisabled(), true);
+  assert.match(await syncedSlot.innerText(), /维护关闭/);
+
+  await adminPage.getByRole("button", { name: "订单管理" }).click();
+  await adminPage.locator("#order-search").fill("");
+  await adminPage.getByRole("button", { name: /退款中/ }).click();
+  const refundAction = adminPage.getByRole("button", { name: "处理退款" }).first();
+  assert.ok((await refundAction.count()) > 0, "Expected at least one seeded refund order");
+  await refundAction.click();
+  await adminPage.getByRole("button", { name: "同意并退款" }).click();
+  await adminPage.locator(".toast").first().waitFor();
+
+  await adminPage.getByRole("button", { name: "预约设置" }).click();
+  await expectText(adminPage, "预约设置", { exact: true });
+  await adminPage.screenshot({
+    path: path.join(screenshotDir, "11-admin-settings.png"),
+    fullPage: true,
+  });
+  await adminPage.getByRole("button", { name: "场地管理" }).click();
+  await expectText(adminPage, "场地管理", { exact: true });
+  await adminPage.getByRole("button", { name: /编辑/ }).first().click();
+  await expectText(adminPage, "编辑 A1", { exact: true });
+  await adminPage.getByRole("button", { name: "保存场地" }).click();
+  await adminPage.locator(".toast").first().waitFor();
+  await adminPage.getByRole("button", { name: "场馆信息" }).click();
+  await expectText(adminPage, "基础资料", { exact: true });
+  await adminPage.getByRole("button", { name: "保存场馆信息" }).click();
+  await adminPage.locator(".toast").first().waitFor();
+  await adminPage.getByRole("button", { name: "用户管理" }).click();
+  await expectText(adminPage, "用户管理", { exact: true });
+  await adminPage.locator(".data-table tbody tr").first().waitFor();
+
+  assert.deepEqual(errors, [], errors.join("\n"));
+  await browser.close();
+  console.log("Smoke test passed");
+  console.log(`Screenshots: ${screenshotDir}`);
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

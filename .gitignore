@@ -1,0 +1,5 @@
+.DS_Store
+*.zip
+.edgeone/
+.vercel/
+node_modules/
