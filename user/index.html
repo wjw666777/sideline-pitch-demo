@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f2c21" />
+    <title>边线球场 · 小程序订场 Demo</title>
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../assets/user.css" />
+  </head>
+  <body>
+    <div class="device-stage">
+      <aside class="stage-brand" aria-hidden="true">
+        <a class="stage-brand__mark" href="../index.html">
+          <span class="logo-ball"></span>
+          <span>边线球场</span>
+        </a>
+        <div class="stage-brand__copy">
+          <span>滨江城市足球公园</span>
+          <h1>灯光亮起，<br />马上开球。</h1>
+          <p>单场馆订场小程序 Demo</p>
+        </div>
+        <div class="stage-brand__meta">
+          <span>6 片灯光场地</span>
+          <span>08:00—23:00</span>
+          <span>全年开放</span>
+        </div>
+      </aside>
+
+      <main class="phone-shell" aria-label="边线球场订场小程序">
+        <header class="app-header" id="app-header"></header>
+        <section class="app-screen" id="app-screen" tabindex="-1"></section>
+        <div class="screen-tools" id="screen-tools"></div>
+        <nav class="bottom-nav" id="bottom-nav" aria-label="主要导航"></nav>
+      </main>
+    </div>
+
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+    <div class="modal-root" id="modal-root"></div>
+
+    <script src="../assets/data.js"></script>
+    <script src="../assets/user.js"></script>
+  </body>
+</html>
