@@ -1,0 +1,49 @@
+<view class="admin-page">
+  <view class="admin-header">
+    <view><view class="admin-title">排期管理</view><text class="admin-subtitle">点击空闲或关闭时段切换状态</text></view>
+  </view>
+  <admin-nav active="schedule" />
+
+  <scroll-view class="date-strip" scroll-x enhanced show-scrollbar="{{false}}">
+    <view class="date-row">
+      <view
+        wx:for="{{dates}}"
+        wx:key="date"
+        class="date-chip {{selectedDate === item.date ? 'is-active' : ''}}"
+        data-date="{{item.date}}"
+        bind:tap="chooseDate"
+      >
+        <text class="date-chip__relative">{{item.relative}}</text>
+        <text class="date-chip__day">{{item.day}}</text>
+        <text class="date-chip__available">{{item.month}}</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <view wx:if="{{loading}}" class="empty"><view class="empty__mark">期</view><view class="empty__title">正在加载排期</view></view>
+  <view wx:for="{{pitches}}" wx:key="id" class="admin-card">
+    <view class="row between">
+      <view>
+        <text class="admin-card__title">{{item.name}}</text>
+        <text class="caption" style="margin-left:12rpx">{{item.status === 'active' ? '营业中' : '维护中'}}</text>
+      </view>
+      <text class="caption">{{item.type}}</text>
+    </view>
+    <scroll-view scroll-x enhanced show-scrollbar="{{false}}" style="margin-top:20rpx">
+      <view class="admin-slot-row" style="min-width:1100rpx">
+        <view
+          wx:for="{{item.slots}}"
+          wx:for-item="slot"
+          wx:key="startTime"
+          class="admin-slot {{slot.status === 'booked' ? 'is-booked' : ''}} {{slot.status === 'held' ? 'is-held' : ''}} {{slot.status === 'closed' ? 'is-closed' : ''}}"
+          data-pitch-id="{{item.id}}"
+          data-time="{{slot.startTime}}"
+          bind:tap="toggle"
+        >
+          <view>{{slot.startTime}}</view>
+          <view style="margin-top:4rpx">{{slot.statusText}}</view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</view>

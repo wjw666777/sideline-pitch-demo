@@ -1,8 +1,3 @@
-const store = require("./store");
-
-const USER_KEY = "sideline_user_phone";
-const GUEST_KEY = "sideline_user_guest";
-const AUTH_KEY = "sideline_admin_auth";
 const DRAFT_KEY = "sideline_booking_draft";
 const ACTIVE_ORDER_KEY = "sideline_active_order";
 
@@ -17,123 +12,101 @@ const STATUS_TEXT = {
 
 const STATUS_DESC = {
   pending: "请在倒计时结束前完成支付",
-  paid: "入场时出示下方二维码",
+  paid: "入场时出示订单二维码",
   completed: "这场球已经顺利结束",
-  refunding: "运营人员正在处理你的退款申请",
-  refunded: "退款已处理，所选时段已释放",
+  refunding: "运营人员正在处理退款",
+  refunded: "退款已完成，时段已释放",
   cancelled: "订单已取消，未产生费用",
 };
+
+function pad(value) {
+  return String(value).padStart(2, "0");
+}
+
+function parseDate(key) {
+  return new Date(String(key).replace(/-/g, "/"));
+}
+
+function dateKey(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function addDays(date, amount) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + amount);
+  return next;
+}
+
+function weekday(key) {
+  return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][parseDate(key).getDay()];
+}
+
+function relativeDate(key) {
+  const today = dateKey(new Date());
+  const tomorrow = dateKey(addDays(new Date(), 1));
+  if (key === today) return "今天";
+  if (key === tomorrow) return "明天";
+  return weekday(key);
+}
+
+function shortDate(key) {
+  const date = parseDate(key);
+  return `${date.getMonth() + 1}月${date.getDate()}日`;
+}
+
+function formatDateTime(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function money(value) {
+  return `¥${Number(value || 0).toLocaleString("zh-CN")}`;
+}
+
+function dateParts(key) {
+  const date = parseDate(key);
+  return {
+    day: pad(date.getDate()),
+    month: `${date.getMonth() + 1}月`,
+    weekday: weekday(key),
+    relative: relativeDate(key),
+  };
+}
 
 function statusLabel(status) {
   return STATUS_TEXT[status] || status;
 }
 
-function currentPhone() {
-  if (wx.getStorageSync(GUEST_KEY) === "1") return "";
-  const stored = wx.getStorageSync(USER_KEY);
-  if (stored) return stored;
-  wx.setStorageSync(USER_KEY, "13800138000");
-  return "13800138000";
-}
-
-function currentUser(state = store.load()) {
-  const phone = currentPhone();
-  if (!phone) return null;
-  return state.users.find((user) => user.phone === phone) || {
-    id: "DEMO",
-    name: "新球友",
-    phone,
-    initials: "球",
-    orders: 0,
-    spend: 0,
-    joined: store.dateKey(new Date()),
-    status: "正常",
-  };
-}
-
-function login(phone) {
-  wx.setStorageSync(USER_KEY, phone);
-  wx.removeStorageSync(GUEST_KEY);
-}
-
-function logout() {
-  wx.setStorageSync(GUEST_KEY, "1");
-}
-
-function isAdmin() {
-  return wx.getStorageSync(AUTH_KEY) === "1";
-}
-
-function adminLogin() {
-  wx.setStorageSync(AUTH_KEY, "1");
-}
-
-function adminLogout() {
-  wx.removeStorageSync(AUTH_KEY);
-}
-
-function isTimePast(date, time) {
-  const selected = store.parseDate(date);
-  selected.setHours(Number(time.slice(0, 2)), Number(time.slice(3, 5)), 0, 0);
-  return selected <= new Date();
-}
-
-function futureSlots(state, date, pitchId) {
-  const slots = (state.schedule[date] && state.schedule[date][pitchId]) || {};
-  return Object.entries(slots).filter(([time]) => !isTimePast(date, time));
-}
-
-function totalAvailability(state, date) {
-  return state.pitches
-    .filter((pitch) => pitch.status === "active")
-    .reduce((sum, pitch) => sum + futureSlots(state, date, pitch.id).filter(([, slot]) => slot.status === "available").length, 0);
-}
-
-function formatDateParts(key) {
-  const date = store.parseDate(key);
-  return { day: String(date.getDate()).padStart(2, "0"), month: `${date.getMonth() + 1}月`, weekday: store.weekday(key) };
-}
-
-function dateChoices(state, count = 7, startOffset = 0) {
-  return Array.from({ length: count }, (_, index) => {
-    const key = store.dateKey(store.addDays(new Date(), startOffset + index));
-    return { key, ...formatDateParts(key), label: store.relativeDate(key), available: totalAvailability(state, key) };
-  });
-}
-
-function slotView(time, slot) {
-  const hour = Number(time.slice(0, 2));
+function slotView(slot) {
+  const hour = Number(slot.startTime.slice(0, 2));
   const unavailable = ["booked", "held", "closed"].includes(slot.status);
-  let label = store.money(slot.price);
+  let label = money(slot.price);
   if (slot.status === "closed") label = "维护关闭";
   else if (["booked", "held"].includes(slot.status)) label = "已约满";
   return {
-    time,
-    range: `${time}—${String(hour + 1).padStart(2, "0")}:00`,
-    price: slot.price,
-    priceText: store.money(slot.price),
-    status: slot.status,
+    ...slot,
+    range: `${slot.startTime}—${pad(hour + 1)}:00`,
+    priceText: money(slot.price),
     label,
     unavailable,
-    note: slot.note || "",
   };
 }
 
 function orderView(order) {
-  const parts = formatDateParts(order.date);
+  const parts = dateParts(order.date);
   return {
     ...order,
     statusText: statusLabel(order.status),
     statusDesc: STATUS_DESC[order.status] || "",
-    dateShort: store.shortDate(order.date),
-    weekday: store.weekday(order.date),
-    dateText: `${store.shortDate(order.date)} ${store.weekday(order.date)}`,
+    dateShort: shortDate(order.date),
+    weekday: parts.weekday,
+    dateText: `${shortDate(order.date)} ${parts.weekday}`,
     day: parts.day,
     month: parts.month,
-    amountText: store.money(order.amount),
-    createdText: store.formatDateTime(order.createdAt),
-    timesText: order.times.join("、"),
-    teamText: order.customer.team || "个人预约",
+    amountText: money(order.amount),
+    createdText: formatDateTime(order.createdAt),
+    teamText: (order.customer && order.customer.team) || "个人预约",
     noteText: order.note || "无",
   };
 }
@@ -145,20 +118,32 @@ function qrCells(seedText) {
     if (r < 0 || r > 2 || c < 0 || c > 2) return null;
     return r === 0 || r === 2 || c === 0 || c === 2 || (r === 1 && c === 1);
   };
-  const seed = String(seedText).split("").reduce((sum, character, index) => sum + character.charCodeAt(0) * (index + 3), 17);
+  const seed = String(seedText)
+    .split("")
+    .reduce((sum, character, index) => sum + character.charCodeAt(0) * (index + 3), 17);
   const cells = [];
   for (let row = 0; row < 11; row += 1) {
     for (let col = 0; col < 11; col += 1) {
-      const finders = [isFinder(row, col, 0, 0), isFinder(row, col, 0, 8), isFinder(row, col, 8, 0)].filter((v) => v !== null);
-      const dark = finders.length > 0 ? finders.some(Boolean) : (row * 13 + col * 7 + seed) % 11 < 5;
+      const finders = [
+        isFinder(row, col, 0, 0),
+        isFinder(row, col, 0, 8),
+        isFinder(row, col, 8, 0),
+      ].filter((value) => value !== null);
+      const dark = finders.length
+        ? finders.some(Boolean)
+        : (row * 13 + col * 7 + seed) % 11 < 5;
       cells.push({ dark });
     }
   }
   return cells;
 }
 
-function toast(title, icon = "none") {
-  wx.showToast({ title, icon: icon === "error" ? "none" : icon, duration: 2200 });
+function toast(title, type = "success") {
+  wx.showToast({
+    title,
+    icon: type === "success" ? "success" : "none",
+    duration: 2200,
+  });
 }
 
 function confirm(content, title = "操作确认") {
@@ -168,7 +153,7 @@ function confirm(content, title = "操作确认") {
       content,
       confirmText: "确认",
       cancelText: "取消",
-      success: (res) => resolve(!!res.confirm),
+      success: (result) => resolve(Boolean(result.confirm)),
       fail: () => resolve(false),
     });
   });
@@ -191,40 +176,34 @@ function buildUrl(path, params = {}) {
 }
 
 function go(path, params = {}) {
-  wx.navigateTo({ url: buildUrl(path, params) });
+  return wx.navigateTo({ url: buildUrl(path, params) });
 }
 
 function redirect(path, params = {}) {
-  wx.redirectTo({ url: buildUrl(path, params) });
+  return wx.redirectTo({ url: buildUrl(path, params) });
 }
 
 function tab(path) {
-  wx.switchTab({ url: `/${path}` });
+  return wx.switchTab({ url: `/${path}` });
 }
 
 function back() {
-  const pages = getCurrentPages();
-  if (pages.length > 1) wx.navigateBack();
+  if (getCurrentPages().length > 1) wx.navigateBack();
   else tab("pages/index/index");
 }
 
-function setTabBar(page, index) {
+function setTabBar(page, active) {
   if (typeof page.getTabBar === "function" && page.getTabBar()) {
-    page.getTabBar().setData({ active: index });
+    page.getTabBar().setData({ active });
   }
 }
 
 function readDraft() {
-  try {
-    const raw = wx.getStorageSync(DRAFT_KEY);
-    return raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
-  } catch (error) {
-    return null;
-  }
+  return wx.getStorageSync(DRAFT_KEY) || null;
 }
 
-function writeDraft(draft) {
-  wx.setStorageSync(DRAFT_KEY, JSON.stringify(draft));
+function writeDraft(value) {
+  wx.setStorageSync(DRAFT_KEY, value);
 }
 
 function clearDraft() {
@@ -240,8 +219,7 @@ function activeOrderId() {
 }
 
 function selection() {
-  const app = getApp();
-  return app.globalData.bookingSelection;
+  return getApp().globalData.bookingSelection;
 }
 
 function setSelection(value) {
@@ -251,19 +229,15 @@ function setSelection(value) {
 module.exports = {
   STATUS_TEXT,
   STATUS_DESC,
+  dateKey,
+  addDays,
+  weekday,
+  relativeDate,
+  shortDate,
+  formatDateTime,
+  money,
+  dateParts,
   statusLabel,
-  currentPhone,
-  currentUser,
-  login,
-  logout,
-  isAdmin,
-  adminLogin,
-  adminLogout,
-  isTimePast,
-  futureSlots,
-  totalAvailability,
-  formatDateParts,
-  dateChoices,
   slotView,
   orderView,
   qrCells,

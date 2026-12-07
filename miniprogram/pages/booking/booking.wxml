@@ -1,0 +1,97 @@
+<view class="page">
+  <view class="container">
+    <scroll-view class="date-strip" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="date-row">
+        <view
+          wx:for="{{dates}}"
+          wx:key="date"
+          class="date-chip {{selectedDate === item.date ? 'is-active' : ''}}"
+          data-date="{{item.date}}"
+          bind:tap="chooseDate"
+        >
+          <text class="date-chip__relative">{{item.relative}}</text>
+          <text class="date-chip__day">{{item.day}}</text>
+          <text class="date-chip__available">{{item.month}}</text>
+        </view>
+      </view>
+    </scroll-view>
+
+    <scroll-view class="filter-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="filter-row">
+        <view
+          wx:for="{{types}}"
+          wx:key="*this"
+          class="filter-chip {{activeType === item ? 'is-active' : ''}}"
+          data-type="{{item}}"
+          bind:tap="chooseType"
+        >{{item}}</view>
+      </view>
+    </scroll-view>
+
+    <view class="pitch-grid">
+      <button
+        wx:for="{{pitches}}"
+        wx:key="id"
+        class="pitch-choice {{selectedPitchId === item.id ? 'is-active' : ''}}"
+        data-id="{{item.id}}"
+        bind:tap="choosePitch"
+      >
+        <text class="pitch-choice__name">{{item.shortName}}</text>
+        <text class="pitch-choice__meta">{{item.type}} · {{item.area}}</text>
+        <text class="pitch-choice__available">{{item.availableCount}}个空场</text>
+      </button>
+    </view>
+
+    <view wx:if="{{selectedPitch}}" class="pitch-hero-card">
+      <text class="pitch-hero-card__eyebrow">{{selectedDate}} · {{selectedPitch.feature}}</text>
+      <view class="pitch-hero-card__title">{{selectedPitch.name}}</view>
+      <view class="pitch-hero-card__desc">{{selectedPitch.surface}}，建议 {{selectedPitch.capacity}} 人</view>
+      <view class="pitch-hero-card__stats">
+        <view><text>场地尺寸</text><strong>{{selectedPitch.area}}</strong></view>
+        <view><text>基础价格</text><strong>{{selectedPitch.basePrice}}元/小时</strong></view>
+      </view>
+    </view>
+
+    <view class="row between" style="margin-top:38rpx">
+      <view>
+        <view class="section-title" style="font-size:30rpx">可预约时段</view>
+        <view class="section-subtitle">仅显示当前场地库存</view>
+      </view>
+      <text class="caption">{{slots.length}} 个时段</text>
+    </view>
+
+    <view wx:if="{{loading}}" class="empty">
+      <view class="empty__mark">场</view>
+      <view class="empty__title">正在查询空场</view>
+    </view>
+    <view wx:elif="{{slots.length}}" class="slot-grid">
+      <button
+        wx:for="{{slots}}"
+        wx:key="startTime"
+        class="slot {{item.selected ? 'is-selected' : ''}}"
+        data-time="{{item.startTime}}"
+        bind:tap="toggleSlot"
+        disabled="{{item.unavailable}}"
+      >
+        <view>
+          <text class="slot__time">{{item.startTime}}</text>
+          <text class="slot__range">{{item.range}}</text>
+        </view>
+        <text class="slot__price">{{item.selected ? '已选中' : item.label}}</text>
+      </button>
+    </view>
+    <view wx:else class="empty">
+      <view class="empty__mark">光</view>
+      <view class="empty__title">这个日期暂无空场</view>
+      <view class="empty__desc">换个日期或赛制再看看</view>
+    </view>
+  </view>
+
+  <view wx:if="{{selectedTimes.length}}" class="sticky-bar">
+    <view class="grow">
+      <text class="caption">{{selectedPitch.shortName}} · {{selectedSummary}}</text>
+      <view style="margin-top:5rpx;font-size:32rpx;font-weight:750">¥{{selectedTotal}}</view>
+    </view>
+    <button class="btn btn--primary" bind:tap="goConfirm">去确认 ›</button>
+  </view>
+</view>

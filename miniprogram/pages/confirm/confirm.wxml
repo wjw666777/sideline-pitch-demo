@@ -1,0 +1,63 @@
+<view wx:if="{{draft}}" class="page page--plain">
+  <view class="container">
+    <view class="ticket">
+      <view class="ticket__main">
+        <view class="ticket__eyebrow">
+          <text>边线·足球公园</text>
+          <text>{{draft.date}}</text>
+        </view>
+        <view class="ticket__title">{{draft.pitchName}}</view>
+        <view class="ticket__meta">
+          <view><text>开球时间</text><strong>{{draft.times[0]}}—{{endTime}}</strong></view>
+          <view><text>预约时长</text><strong>{{draft.times.length}} 小时</strong></view>
+          <view><text>场地类型</text><strong>{{draft.pitchType}}</strong></view>
+        </view>
+      </view>
+      <view class="ticket__rule"></view>
+      <view class="ticket__foot">
+        <text>共 {{draft.times.length}} 个连续时段</text>
+        <text class="ticket__amount">{{amountText}}</text>
+      </view>
+    </view>
+
+    <view class="form-card">
+      <view class="form-card__title">预订人信息</view>
+      <view class="field-row">
+        <label class="field">
+          <text class="field__label">联系人</text>
+          <input class="input" value="{{name}}" maxlength="30" data-field="name" bindinput="input" placeholder="请输入姓名" />
+        </label>
+        <label class="field">
+          <text class="field__label">手机号</text>
+          <input class="input" value="{{phone}}" maxlength="11" type="number" data-field="phone" bindinput="input" placeholder="用于接收通知" />
+        </label>
+      </view>
+      <label class="field">
+        <text class="field__label">球队名称（选填）</text>
+        <input class="input" value="{{team}}" maxlength="40" data-field="team" bindinput="input" placeholder="例如：白鹭 FC" />
+      </label>
+      <label class="field">
+        <text class="field__label">给场馆留言（选填）</text>
+        <textarea class="textarea" value="{{note}}" maxlength="300" data-field="note" bindinput="input" placeholder="器材、到场时间等需求" />
+      </label>
+    </view>
+
+    <view class="notice-banner">
+      <view class="notice-banner__mark">i</view>
+      <text class="grow">{{settings.announcement}}</text>
+    </view>
+  </view>
+
+  <view class="sticky-bar sticky-bar--plain">
+    <view class="grow">
+      <text class="caption">应付金额</text>
+      <view style="margin-top:5rpx;font-size:38rpx;font-weight:780">{{amountText}}</view>
+    </view>
+    <button class="btn btn--primary" loading="{{submitting}}" bind:tap="submit">提交订单</button>
+  </view>
+</view>
+
+<view wx:else class="empty">
+  <view class="empty__mark">单</view>
+  <view class="empty__title">没有待确认订单</view>
+</view>

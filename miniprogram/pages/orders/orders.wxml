@@ -1,0 +1,75 @@
+<view class="page">
+  <view class="container">
+    <scroll-view class="order-tabs" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="order-tabs__row">
+        <view
+          wx:for="{{tabs}}"
+          wx:key="key"
+          class="order-tab {{activeTab === item.key ? 'is-active' : ''}}"
+          data-key="{{item.key}}"
+          bind:tap="changeTab"
+        >{{item.label}}</view>
+      </view>
+    </scroll-view>
+
+    <view wx:if="{{loading}}" class="empty">
+      <view class="empty__mark">单</view>
+      <view class="empty__title">正在加载订单</view>
+    </view>
+
+    <view wx:elif="{{orders.length}}" style="margin-top:26rpx">
+      <view wx:for="{{orders}}" wx:key="id" class="order-card">
+        <view class="order-card__main" data-id="{{item.id}}" bind:tap="viewOrder">
+          <view class="order-card__top">
+            <text>{{item.orderNo}}</text>
+            <text class="status status--{{item.status}}">{{item.statusText}}</text>
+          </view>
+          <view class="order-card__body">
+            <view class="order-date">
+              <text class="order-date__day">{{item.day}}</text>
+              <text class="order-date__month">{{item.month}}</text>
+            </view>
+            <view class="order-card__info">
+              <text class="order-card__info-title">{{item.pitchName}}</text>
+              <text class="order-card__info-sub">{{item.weekday}} · {{item.startTime}}—{{item.endTime}} · {{item.durationHours}} 小时</text>
+            </view>
+            <text class="order-card__amount">{{item.amountText}}</text>
+          </view>
+        </view>
+        <view class="order-card__actions">
+          <button
+            wx:if="{{item.status === 'pending'}}"
+            class="btn btn--danger btn--small"
+            data-id="{{item.id}}"
+            catch:tap="cancel"
+          >取消订单</button>
+          <button
+            wx:if="{{item.status === 'pending'}}"
+            class="btn btn--primary btn--small"
+            data-id="{{item.id}}"
+            catch:tap="pay"
+          >去支付</button>
+          <button
+            wx:if="{{item.status === 'paid'}}"
+            class="btn btn--secondary btn--small"
+            data-id="{{item.id}}"
+            catch:tap="refund"
+          >申请退款</button>
+          <button
+            wx:if="{{item.status === 'paid' || item.status === 'refunding'}}"
+            class="btn btn--primary btn--small"
+            data-id="{{item.id}}"
+            catch:tap="viewOrder"
+          >查看凭证</button>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else class="empty">
+      <view class="empty__mark">⚽</view>
+      <view class="empty__title">这里还没有订单</view>
+      <view class="empty__desc">选个时间，下一场球从这里开始</view>
+      <button class="btn btn--primary" bind:tap="goBooking">去订场</button>
+    </view>
+  </view>
+</view>

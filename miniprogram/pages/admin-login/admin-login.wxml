@@ -1,0 +1,16 @@
+<view class="admin-page">
+  <view class="login-panel">
+    <view class="login-logo">运营</view>
+    <view class="login-title">场馆运营台</view>
+    <view class="login-desc">登录后可管理订单、排期、场地、场馆和预约规则。</view>
+    <label class="field">
+      <text class="field__label">管理员账号</text>
+      <input class="input" value="{{username}}" data-field="username" bindinput="input" />
+    </label>
+    <label class="field">
+      <text class="field__label">登录密码</text>
+      <input class="input" value="{{password}}" password data-field="password" bindinput="input" placeholder="请输入密码" />
+    </label>
+    <button class="btn btn--primary btn--block" style="margin-top:32rpx" loading="{{loading}}" bind:tap="login">进入运营台</button>
+  </view>
+</view>

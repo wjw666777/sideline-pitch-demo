@@ -1,0 +1,26 @@
+{
+  "name": "sideline-booking-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "微信云托管后端：边线足球场订场系统",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "check": "node --check src/index.js && node --check src/db.js && node --check src/auth.js && node --check src/routes/public.js && node --check src/routes/user.js && node --check src/routes/admin.js",
+    "test": "node --test test/*.test.js",
+    "test:integration": "node scripts/integration.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.12.0"
+  }
+}

@@ -1,0 +1,40 @@
+<view class="admin-page">
+  <view class="admin-header">
+    <view><view class="admin-title">场馆信息</view><text class="admin-subtitle">保存后小程序首页同步更新</text></view>
+  </view>
+  <admin-nav active="venue" />
+
+  <view wx:if="{{form}}" class="admin-card">
+    <label class="field">
+      <text class="field__label">场馆名称</text>
+      <input class="input" value="{{form.name}}" data-field="name" bindinput="input" />
+    </label>
+    <label class="field">
+      <text class="field__label">宣传语</text>
+      <input class="input" value="{{form.slogan}}" data-field="slogan" bindinput="input" />
+    </label>
+    <label class="field">
+      <text class="field__label">场馆地址</text>
+      <input class="input" value="{{form.address}}" data-field="address" bindinput="input" />
+    </label>
+    <label class="field">
+      <text class="field__label">客服电话</text>
+      <input class="input" value="{{form.phone}}" data-field="phone" bindinput="input" />
+    </label>
+    <view class="field-row">
+      <label class="field">
+        <text class="field__label">营业开始</text>
+        <input class="input" value="{{form.openTime}}" data-field="openTime" bindinput="input" placeholder="08:00" />
+      </label>
+      <label class="field">
+        <text class="field__label">营业结束</text>
+        <input class="input" value="{{form.closeTime}}" data-field="closeTime" bindinput="input" placeholder="23:00" />
+      </label>
+    </view>
+    <label class="field">
+      <text class="field__label">场馆介绍</text>
+      <textarea class="textarea" value="{{form.description}}" data-field="description" bindinput="input" />
+    </label>
+    <button class="btn btn--primary btn--block" style="margin-top:28rpx" loading="{{saving}}" bind:tap="save">保存场馆信息</button>
+  </view>
+</view>

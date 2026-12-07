@@ -23,7 +23,8 @@
     "navigationBarTextStyle": "white",
     "navigationBarTitleText": "边线·足球公园",
     "backgroundColor": "#f5f3eb",
-    "backgroundTextStyle": "light"
+    "backgroundTextStyle": "light",
+    "enablePullDownRefresh": false
   },
   "tabBar": {
     "custom": true,
@@ -39,5 +40,6 @@
     ]
   },
   "style": "v2",
+  "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json"
 }

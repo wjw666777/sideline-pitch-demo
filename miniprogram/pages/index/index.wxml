@@ -1,0 +1,106 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="empty">
+    <view class="empty__mark">边</view>
+    <view class="empty__title">正在加载场馆</view>
+  </view>
+
+  <block wx:elif="{{venue}}">
+    <view class="hero">
+      <image class="hero__image" src="/assets/images/pitch-hero.jpg" mode="aspectFill" />
+      <view class="hero__body">
+        <view class="hero__pill">今日开放 · {{venue.openTime}}—{{venue.closeTime}}</view>
+        <view class="hero__title">{{venue.name}}\n今晚，踢一场。</view>
+        <view class="hero__meta">
+          <text>{{venue.slogan}} · {{venue.address}}</text>
+          <text class="hero__rating">★ {{venue.rating}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="quick-ticket">
+      <view class="row between">
+        <text style="font-size:30rpx;font-weight:700">选择开球日</text>
+        <text class="caption">未来 7 天</text>
+      </view>
+      <scroll-view class="date-strip" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="date-row">
+          <view
+            wx:for="{{dates}}"
+            wx:key="date"
+            class="date-chip {{selectedDate === item.date ? 'is-active' : ''}}"
+            data-date="{{item.date}}"
+            bind:tap="chooseDate"
+          >
+            <text class="date-chip__relative">{{item.relative}}</text>
+            <text class="date-chip__day">{{item.day}}</text>
+            <text class="date-chip__available">{{item.available}}场可订</text>
+          </view>
+        </view>
+      </scroll-view>
+      <view class="quick-ticket__footer">
+        <view class="grow">
+          <text class="caption">{{selectedDate}} · 还有 {{selectedAvailability}} 个时段</text>
+          <view style="margin-top:8rpx;font-size:28rpx;font-weight:700">当前可在线预约</view>
+        </view>
+        <button class="btn btn--primary" bind:tap="openBooking">查看空场 ›</button>
+      </view>
+    </view>
+
+    <view class="container">
+      <view class="section">
+        <view class="section-head">
+          <view>
+            <view class="section-title">按赛制找场</view>
+            <view class="section-subtitle">从五人制热身到十一人制比赛</view>
+          </view>
+          <text class="link" bind:tap="openBooking">全部场地</text>
+        </view>
+        <view class="pitch-types">
+          <button
+            wx:for="{{types}}"
+            wx:key="type"
+            class="pitch-type"
+            data-type="{{item.type}}"
+            bind:tap="openType"
+          >
+            <text class="pitch-type__number">{{item.count}}<text style="font-size:22rpx">人</text></text>
+            <text class="pitch-type__label">{{item.label}}</text>
+            <text class="pitch-type__price">{{item.price ? '¥' + item.price + ' 起/小时' : '查看空场'}}</text>
+          </button>
+        </view>
+      </view>
+
+      <view class="section">
+        <view class="section-head">
+          <view>
+            <view class="section-title">到店就能开球</view>
+            <view class="section-subtitle">停车、更衣、灯光一应俱全</view>
+          </view>
+        </view>
+        <view class="facilities">
+          <view wx:for="{{facilities}}" wx:key="*this" class="facility">
+            <view class="facility__dot"></view>
+            <text>{{item}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="notice-banner">
+        <view class="notice-banner__mark">i</view>
+        <text class="grow">{{announcement}}</text>
+      </view>
+
+      <view class="section">
+        <view class="card card--shadow" style="padding:30rpx">
+          <view class="row between">
+            <view>
+              <view class="section-title" style="font-size:32rpx">今晚有球吗？</view>
+              <view class="section-subtitle">{{venue.address}}</view>
+            </view>
+            <button class="btn btn--dark btn--small" bind:tap="openBooking">立即订场</button>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

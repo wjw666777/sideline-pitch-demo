@@ -1,0 +1,24 @@
+.admin-nav {
+  margin-bottom: 24rpx;
+  white-space: nowrap;
+}
+
+.admin-nav__row {
+  display: flex;
+  gap: 10rpx;
+}
+
+.admin-nav__item {
+  flex: 0 0 auto;
+  border-radius: 16rpx;
+  padding: 16rpx 22rpx;
+  color: #6f786f;
+  background: #fffef9;
+  font-size: 20rpx;
+}
+
+.admin-nav__item.is-active {
+  color: #10261d;
+  background: #d7f36b;
+  font-weight: 700;
+}

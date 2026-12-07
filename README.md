@@ -1,72 +1,104 @@
-# 边线球场订场 Demo
+# 边线·足球公园订场系统
 
-单场馆足球场订场演示，包含移动端用户小程序和桌面端运营后台。两端共用浏览器本地演示数据，无需安装框架依赖或连接真实后端。
+单场馆足球场订场系统，包含原生微信小程序、微信云托管独立容器后端、MySQL 数据库，以及保留的 HTML 交互 Demo。
 
-## 在线演示
+## 当前能力
 
-- Demo 入口：https://sideline-pitch-demo.onrender.com
-- 用户端：https://sideline-pitch-demo.onrender.com/user/
-- 运营后台：https://sideline-pitch-demo.onrender.com/admin/
-- 源码仓库：https://github.com/wjw666777/sideline-pitch-demo
+- 原生微信小程序：首页、选场选时、确认订单、模拟支付、订单列表、入场二维码、个人资料。
+- 小程序后台：经营看板、订单处理、排期、场地、场馆、用户和预约规则。
+- 独立容器后端：Node.js + Express，可由微信云托管部署。
+- MySQL：场馆、场地、时段库存、订单、订单时段、退款、用户和配置数据。
+- 并发控制：下单事务使用 `SELECT ... FOR UPDATE` 和唯一约束，防止同一时段重复售出。
+- 微信身份：通过 `wx.cloud.callContainer` 调用后端，服务端读取 `x-wx-openid`。
+- 后台认证：管理员账号密码 + JWT。
+- 兼容旧版 Web Demo：`index.html`、`user/`、`admin/`。
 
-当前在线版本使用 Render 免费静态托管，推送到 `main` 分支后会自动部署。
+## 技术架构
 
-## 运行方式
-
-在项目根目录执行：
-
-```bash
-python3 -m http.server 4173 --bind 127.0.0.1
+```text
+微信小程序
+   │ wx.cloud.callContainer
+   ▼
+微信云托管 sideline-booking-api
+   │ 同环境内网
+   ▼
+微信云托管 MySQL
 ```
 
-浏览器打开 [http://127.0.0.1:4173](http://127.0.0.1:4173)。
+## 本地运行
 
-也可以直接打开 `index.html`，但建议通过本地服务器运行，以确保两端共享 `localStorage` 数据。
+需要 Docker Desktop：
 
-## Demo 入口
+```bash
+docker compose up -d --build
+```
 
-- 用户端：`/user/index.html`
-- 运营后台：`/admin/index.html`
-- 后台演示账号：`admin`
-- 后台演示密码：`123456`
-- 用户端登录验证码：`8888`
+本地 API：`http://127.0.0.1:3100`
 
-## 推荐演示路径
+健康检查：
 
-1. 从首页进入用户端，选择日期、场地和连续时段。
-2. 填写预订信息，提交订单并完成模拟微信支付。
-3. 在“我的订单”查看入场二维码，或提交退款申请。
-4. 打开后台并登录，在“订单管理”查看刚创建的订单。
-5. 在“排期管理”关闭任意空闲时段，再回到用户端查看同步结果。
-6. 在后台处理退款申请，用户端订单状态会同步更新。
+```bash
+curl http://127.0.0.1:3100/api/public/health
+```
 
-## P0 功能
+使用微信开发者工具打开 `miniprogram/`。当前 `cloudEnvId` 为空时，小程序会自动使用本地 API。
 
-- 用户端：首页、选场选时、确认订单、模拟支付、支付结果、订单列表、订单详情、个人中心、模拟登录。
-- 后台：运营看板、订单管理、排期管理、场地管理、场馆信息、用户管理、预约与退款规则。
-- 订单状态：待支付、待使用、退款中、已退款、已完成、已取消。
-- 后台可确认支付、核销订单、取消订单、同意或拒绝退款、关闭或恢复场地时段。
-- 两端共享场馆、场地、价格、排期、订单和用户数据。
-- 适配移动端与桌面端，包含键盘焦点与减少动态效果支持。
+本地请求通过 `X-Debug-Openid` 模拟微信身份；`ALLOW_DEBUG_AUTH` 只能用于开发环境。
 
-## 文件结构
+本地后台账号：`admin / 123456`。生产环境必须更换。
+
+## 测试
+
+后端语法检查：
+
+```bash
+cd server
+npm run check
+```
+
+真实 MySQL 集成测试：
+
+```bash
+docker compose up -d
+cd server
+npm run test:integration
+```
+
+测试覆盖场馆查询、订单锁定、模拟支付、退款申请、后台审核、库存释放以及两个用户并发抢同一时段时只有一单成功。
+
+小程序页面编译测试：
+
+```bash
+npm install --prefix /private/tmp/sideline-wx-auto miniprogram-automator@0.13.0
+NODE_PATH=/private/tmp/sideline-wx-auto/node_modules node tests/miniprogram-pages.cjs
+```
+
+## 项目结构
 
 ```text
 .
-├── index.html              # Demo 入口
-├── user/index.html         # 用户端
-├── admin/index.html        # 运营后台
-├── miniprogram/            # 微信小程序代码
-├── assets/
-│   ├── data.js             # 共享数据与业务动作
-│   ├── user.js             # 用户端页面与交互
-│   ├── admin.js            # 后台页面与交互
-│   ├── *.css               # 页面样式
-│   └── images/             # 本地球场图片
-└── tests/
-    └── smoke.cjs           # Playwright 端到端演示流程
+├── miniprogram/
+│   ├── pages/                # 用户端与后台页面
+│   ├── components/           # 后台导航组件
+│   ├── custom-tab-bar/       # 自定义底部导航
+│   ├── config/index.js       # 云环境与服务配置
+│   └── utils/api.js          # callContainer / HTTP API 客户端
+├── server/
+│   ├── src/routes/public.js  # 场馆与排期接口
+│   ├── src/routes/user.js    # 微信身份与订单接口
+│   ├── src/routes/admin.js   # 运营后台接口
+│   ├── src/db.js             # MySQL 表结构与初始化
+│   └── Dockerfile
+├── docker-compose.yml        # 本地 MySQL + API
+├── PRODUCT_REQUIREMENTS.md
+└── docs/WECHAT_CLOUD_DEPLOYMENT.md
 ```
 
-## 说明
+## 当前上线边界
 
-登录、短信验证码、微信支付、退款、导出和消息通知均为演示模拟，不会产生真实交易或向外部发送数据。可在后台“预约设置”中重置全部演示数据。
+- 微信身份已使用云托管可信请求头实现。
+- 当前支付为开发环境模拟支付。
+- 正式微信支付仍需商户号、支付证书、回调和 `wx.requestPayment`。
+- 正式发布前需要真实小程序 AppID、云托管环境 ID、MySQL 和管理员密钥。
+
+部署步骤见 [微信云托管部署说明](docs/WECHAT_CLOUD_DEPLOYMENT.md)。

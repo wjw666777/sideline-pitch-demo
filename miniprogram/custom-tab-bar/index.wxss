@@ -1,0 +1,120 @@
+.tabbar {
+  position: fixed;
+  z-index: 999;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  height: 104rpx;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1rpx solid rgba(16, 37, 28, 0.08);
+  background: rgba(255, 254, 249, 0.98);
+}
+
+.tabbar__item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5rpx;
+  color: #8a918b;
+  font-size: 20rpx;
+}
+
+.tabbar__item.is-active {
+  color: #10261d;
+  font-weight: 700;
+}
+
+.tabbar__icon {
+  position: relative;
+  width: 34rpx;
+  height: 34rpx;
+  color: currentColor;
+}
+
+.tabbar__icon--home::before {
+  content: "";
+  position: absolute;
+  top: 3rpx;
+  left: 7rpx;
+  width: 20rpx;
+  height: 20rpx;
+  border-top: 3rpx solid currentColor;
+  border-left: 3rpx solid currentColor;
+  transform: rotate(45deg);
+}
+
+.tabbar__icon--home::after {
+  content: "";
+  position: absolute;
+  right: 6rpx;
+  bottom: 2rpx;
+  left: 6rpx;
+  height: 18rpx;
+  border: 3rpx solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 4rpx 4rpx;
+}
+
+.tabbar__icon--calendar::before {
+  content: "";
+  position: absolute;
+  inset: 5rpx 3rpx 2rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 4rpx;
+}
+
+.tabbar__icon--calendar::after {
+  content: "";
+  position: absolute;
+  top: 13rpx;
+  right: 5rpx;
+  left: 5rpx;
+  height: 3rpx;
+  background: currentColor;
+  box-shadow: 0 8rpx 0 currentColor;
+}
+
+.tabbar__icon--orders::before {
+  content: "";
+  position: absolute;
+  inset: 2rpx 5rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 3rpx;
+}
+
+.tabbar__icon--orders::after {
+  content: "";
+  position: absolute;
+  top: 11rpx;
+  left: 11rpx;
+  width: 14rpx;
+  height: 3rpx;
+  background: currentColor;
+  box-shadow: 0 9rpx 0 currentColor;
+}
+
+.tabbar__icon--profile::before {
+  content: "";
+  position: absolute;
+  top: 1rpx;
+  left: 10rpx;
+  width: 14rpx;
+  height: 14rpx;
+  border: 3rpx solid currentColor;
+  border-radius: 50%;
+}
+
+.tabbar__icon--profile::after {
+  content: "";
+  position: absolute;
+  right: 5rpx;
+  bottom: 1rpx;
+  left: 5rpx;
+  height: 13rpx;
+  border: 3rpx solid currentColor;
+  border-bottom: 0;
+  border-radius: 18rpx 18rpx 0 0;
+}

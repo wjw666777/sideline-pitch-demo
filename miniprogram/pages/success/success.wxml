@@ -1,0 +1,22 @@
+<view wx:if="{{order}}" class="page page--plain">
+  <view class="container" style="padding-top:70rpx;text-align:center">
+    <view class="empty__mark" style="margin:0 auto;border:0;color:#10261d;background:#d7f36b">✓</view>
+    <view style="margin-top:36rpx;font-size:48rpx;font-weight:780">预订成功</view>
+    <view class="caption" style="margin-top:10rpx">入场凭证已保存到“我的订单”</view>
+
+    <view class="pitch-hero-card" style="text-align:left;margin-top:44rpx">
+      <text class="pitch-hero-card__eyebrow">{{order.venueName}}</text>
+      <view class="pitch-hero-card__title">{{order.pitchName}}</view>
+      <view class="pitch-hero-card__desc">{{order.dateText}} · {{order.startTime}}—{{order.endTime}}</view>
+      <view class="pitch-hero-card__stats">
+        <view><text>时长</text><strong>{{order.durationHours}} 小时</strong></view>
+        <view><text>金额</text><strong>{{order.amountText}}</strong></view>
+        <view><text>状态</text><strong>{{order.statusText}}</strong></view>
+      </view>
+    </view>
+    <view class="row" style="gap:14rpx;margin-top:24rpx">
+      <button class="btn btn--secondary grow" bind:tap="home">返回首页</button>
+      <button class="btn btn--primary grow" bind:tap="voucher">查看凭证</button>
+    </view>
+  </view>
+</view>

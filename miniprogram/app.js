@@ -1,9 +1,13 @@
-const store = require("./utils/store");
+const config = require("./config/index");
 
 App({
   onLaunch() {
-    // 初始化演示数据、补齐排期、清理超时未支付的订单
-    store.load();
+    if (config.apiMode === "cloud" && config.cloudEnvId) {
+      wx.cloud.init({
+        env: config.cloudEnvId,
+        traceUser: true,
+      });
+    }
   },
   globalData: {
     bookingSelection: { date: "", pitchId: "", times: [] },

@@ -1,0 +1,50 @@
+<view class="admin-page">
+  <view class="admin-header">
+    <view>
+      <view class="admin-title">运营总览</view>
+      <text class="admin-subtitle">{{admin.displayName || '场馆管理员'}}，今日经营数据</text>
+    </view>
+    <button class="btn btn--small btn--secondary" bind:tap="logout">退出</button>
+  </view>
+  <admin-nav active="dashboard" />
+
+  <view wx:if="{{dashboard}}" class="kpi-grid">
+    <view class="kpi kpi--dark">
+      <view class="kpi__label">累计营业额</view>
+      <text class="kpi__value">{{revenueText}}</text>
+    </view>
+    <view class="kpi">
+      <view class="kpi__label">今日订单</view>
+      <text class="kpi__value">{{dashboard.todayOrders}}<text style="font-size:22rpx">笔</text></text>
+    </view>
+    <view class="kpi">
+      <view class="kpi__label">场地使用率</view>
+      <text class="kpi__value">{{dashboard.occupancy}}<text style="font-size:22rpx">%</text></text>
+    </view>
+    <view class="kpi">
+      <view class="kpi__label">待处理退款</view>
+      <text class="kpi__value">{{dashboard.refunding}}<text style="font-size:22rpx">笔</text></text>
+    </view>
+  </view>
+
+  <view wx:if="{{dashboard}}" class="admin-card">
+    <view class="admin-card__title">近七日营收</view>
+    <view class="trend">
+      <view wx:for="{{trend}}" wx:key="date" class="trend__item">
+        <view class="trend__bar-wrap">
+          <view class="trend__bar" style="height:{{item.height}}rpx"></view>
+        </view>
+        <text>{{item.label}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{dashboard}}" class="admin-card">
+    <view class="admin-card__title">场地热度</view>
+    <view wx:for="{{dashboard.heat}}" wx:key="pitchId" class="admin-row">
+      <text style="width:58rpx;font-weight:700">{{item.shortName}}</text>
+      <view class="heat-track grow"><view class="heat-fill" style="width:{{item.occupancy}}%"></view></view>
+      <text style="width:60rpx;text-align:right">{{item.occupancy}}%</text>
+    </view>
+  </view>
+</view>

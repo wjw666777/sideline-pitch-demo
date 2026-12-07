@@ -1,0 +1,41 @@
+<view class="admin-page">
+  <view class="admin-header">
+    <view><view class="admin-title">预约设置</view><text class="admin-subtitle">控制下单与退款规则</text></view>
+  </view>
+  <admin-nav active="settings" />
+  <view wx:if="{{form}}" class="admin-card">
+    <view class="field-row">
+      <label class="field">
+        <text class="field__label">最短预约时长</text>
+        <input class="input" type="number" value="{{form.minDuration}}" data-field="minDuration" data-numeric="true" bindinput="input" />
+      </label>
+      <label class="field">
+        <text class="field__label">最长预约时长</text>
+        <input class="input" type="number" value="{{form.maxDuration}}" data-field="maxDuration" data-numeric="true" bindinput="input" />
+      </label>
+    </view>
+    <view class="field-row">
+      <label class="field">
+        <text class="field__label">开赛前可退款</text>
+        <input class="input" type="number" value="{{form.refundHours}}" data-field="refundHours" data-numeric="true" bindinput="input" />
+      </label>
+      <label class="field">
+        <text class="field__label">待支付保留分钟</text>
+        <input class="input" type="number" value="{{form.autoCancelMinutes}}" data-field="autoCancelMinutes" data-numeric="true" bindinput="input" />
+      </label>
+    </view>
+    <view class="row between" style="margin-top:26rpx;padding:22rpx;background:#f7f4eb;border-radius:20rpx">
+      <view><text style="font-size:24rpx;font-weight:650">允许连续预约多个时段</text><view class="caption">关闭后单次只能预约 1 小时</view></view>
+      <switch checked="{{form.allowMultipleHours}}" bindchange="switchChange" color="#286c50" />
+    </view>
+    <label class="field">
+      <text class="field__label">预约须知</text>
+      <textarea class="textarea" value="{{form.announcement}}" data-field="announcement" bindinput="input" />
+    </label>
+    <label class="field">
+      <text class="field__label">客服电话</text>
+      <input class="input" value="{{form.servicePhone}}" data-field="servicePhone" bindinput="input" />
+    </label>
+    <button class="btn btn--primary btn--block" style="margin-top:28rpx" loading="{{saving}}" bind:tap="save">保存预约规则</button>
+  </view>
+</view>

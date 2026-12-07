@@ -1,5 +1,8 @@
 .DS_Store
 *.zip
+.env
+.env.local
 .edgeone/
 .vercel/
 node_modules/
+miniprogram/project.private.config.json

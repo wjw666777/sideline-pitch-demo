@@ -1,0 +1,18 @@
+<view class="page page--plain">
+  <view class="container">
+    <view class="form-card" style="margin-top:40rpx">
+      <view class="login-logo">边线</view>
+      <view class="login-title">完善球友资料</view>
+      <view class="login-desc">小程序通过微信云托管安全获取身份。昵称与手机号仅用于订单联系。</view>
+      <label class="field">
+        <text class="field__label">昵称</text>
+        <input class="input" value="{{nickname}}" maxlength="30" data-field="nickname" bindinput="input" placeholder="请输入昵称" />
+      </label>
+      <label class="field">
+        <text class="field__label">手机号</text>
+        <input class="input" value="{{phone}}" maxlength="11" type="number" data-field="phone" bindinput="input" placeholder="选填，用于场馆联系" />
+      </label>
+      <button class="btn btn--primary btn--block" style="margin-top:32rpx" loading="{{saving}}" bind:tap="save">保存资料</button>
+    </view>
+  </view>
+</view>

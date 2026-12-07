@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "场馆信息",
+  "usingComponents": {
+    "admin-nav": "/components/admin-nav/index"
+  }
+}

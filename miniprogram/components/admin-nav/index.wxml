@@ -1,0 +1,11 @@
+<scroll-view class="admin-nav" scroll-x enhanced show-scrollbar="{{false}}">
+  <view class="admin-nav__row">
+    <view
+      wx:for="{{items}}"
+      wx:key="key"
+      class="admin-nav__item {{active === item.key ? 'is-active' : ''}}"
+      data-key="{{item.key}}"
+      bind:tap="navigate"
+    >{{item.label}}</view>
+  </view>
+</scroll-view>

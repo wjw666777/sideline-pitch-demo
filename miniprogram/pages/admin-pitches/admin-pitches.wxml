@@ -1,0 +1,42 @@
+<view class="admin-page">
+  <view class="admin-header">
+    <view><view class="admin-title">场地管理</view><text class="admin-subtitle">价格修改会同步未来空闲排期</text></view>
+  </view>
+  <admin-nav active="pitches" />
+
+  <view wx:if="{{loading}}" class="empty"><view class="empty__mark">场</view><view class="empty__title">正在加载</view></view>
+  <view wx:for="{{pitches}}" wx:key="id" class="admin-card">
+    <view class="row between">
+      <text class="admin-card__title">{{item.shortName}} · {{item.type}}</text>
+      <view class="row" style="gap:10rpx">
+        <text class="caption">营业</text>
+        <switch checked="{{item.status === 'active'}}" data-index="{{index}}" bindchange="statusChange" color="#286c50" />
+      </view>
+    </view>
+    <label class="field">
+      <text class="field__label">场地名称</text>
+      <input class="input" value="{{item.name}}" data-index="{{index}}" data-field="name" bindinput="input" />
+    </label>
+    <view class="field-row">
+      <label class="field">
+        <text class="field__label">基础价格</text>
+        <input class="input" type="digit" value="{{item.basePrice}}" data-index="{{index}}" data-field="basePrice" bindinput="input" />
+      </label>
+      <label class="field">
+        <text class="field__label">建议人数</text>
+        <input class="input" type="number" value="{{item.capacity}}" data-index="{{index}}" data-field="capacity" bindinput="input" />
+      </label>
+    </view>
+    <view class="field-row">
+      <label class="field">
+        <text class="field__label">场地尺寸</text>
+        <input class="input" value="{{item.area}}" data-index="{{index}}" data-field="area" bindinput="input" />
+      </label>
+      <label class="field">
+        <text class="field__label">草皮类型</text>
+        <input class="input" value="{{item.surface}}" data-index="{{index}}" data-field="surface" bindinput="input" />
+      </label>
+    </view>
+    <button class="btn btn--primary btn--block" style="margin-top:24rpx" data-index="{{index}}" bind:tap="save">保存 {{item.shortName}}</button>
+  </view>
+</view>

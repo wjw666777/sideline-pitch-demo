@@ -1,0 +1,15 @@
+<view wx:if="{{order}}" class="page page--plain">
+  <view class="container" style="text-align:center;padding-top:100rpx">
+    <view class="empty__mark" style="margin:0 auto">¥</view>
+    <view style="margin-top:40rpx;font-size:46rpx;font-weight:760">确认支付</view>
+    <view class="caption" style="margin-top:12rpx">{{order.pitchName}} · {{order.dateText}} {{order.startTime}}—{{order.endTime}}</view>
+    <view style="margin:48rpx 0 30rpx;font-family:'DIN Alternate';font-size:92rpx;font-weight:760">{{amountText}}</view>
+    <button class="btn btn--primary btn--block" loading="{{paying}}" bind:tap="pay">微信支付 {{amountText}}</button>
+    <button class="btn btn--secondary btn--block" style="margin-top:16rpx" bind:tap="later">稍后支付</button>
+    <view style="margin-top:28rpx;color:#cc5b46;font-size:23rpx">{{countdownText}}</view>
+    <view class="notice-banner" style="text-align:left">
+      <view class="notice-banner__mark">i</view>
+      <text class="grow">当前为开发环境模拟支付。正式上线需配置微信支付商户号并替换支付接口。</text>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,54 @@
+<view class="page">
+  <view wx:if="{{me}}" class="profile-hero">
+    <view class="profile-head">
+      <image wx:if="{{me.avatarUrl}}" class="profile-avatar" src="{{me.avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="profile-avatar">{{initial}}</view>
+      <view class="grow">
+        <view class="profile-name">{{me.nickname}}</view>
+        <view class="profile-phone">{{me.phone || '微信用户 · 点击编辑资料'}}</view>
+      </view>
+      <view class="status status--paid">微信用户</view>
+    </view>
+    <view class="profile-stats">
+      <view class="profile-stat">
+        <text class="profile-stat__value">{{me.orderCount}}</text>
+        <text class="profile-stat__label">累计订场</text>
+      </view>
+      <view class="profile-stat">
+        <text class="profile-stat__value">{{spendText}}</text>
+        <text class="profile-stat__label">累计消费</text>
+      </view>
+      <view class="profile-stat">
+        <text class="profile-stat__value">边线</text>
+        <text class="profile-stat__label">会员身份</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="menu">
+    <button class="menu__item" bind:tap="openOrders">
+      <view class="menu__icon">单</view>
+      <text class="menu__text">我的订单</text>
+      <text class="menu__extra">{{me.orderCount || 0}} 笔</text>
+      <text class="menu__arrow">›</text>
+    </button>
+    <button class="menu__item" bind:tap="openProfile">
+      <view class="menu__icon">我</view>
+      <text class="menu__text">个人资料</text>
+      <text class="menu__extra">{{me.phone || '未绑定手机'}}</text>
+      <text class="menu__arrow">›</text>
+    </button>
+    <button class="menu__item" bind:tap="contact">
+      <view class="menu__icon">电</view>
+      <text class="menu__text">联系场馆</text>
+      <text class="menu__extra">0571-8800 1888</text>
+      <text class="menu__arrow">›</text>
+    </button>
+    <button class="menu__item" bind:tap="openAdmin">
+      <view class="menu__icon">管</view>
+      <text class="menu__text">运营管理入口</text>
+      <text class="menu__extra">管理员</text>
+      <text class="menu__arrow">›</text>
+    </button>
+  </view>
+</view>

@@ -1,0 +1,43 @@
+services:
+  mysql:
+    image: mysql:8.0
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_ROOT_PASSWORD: sideline_dev_password
+      MYSQL_DATABASE: sideline_booking
+      TZ: Asia/Shanghai
+    ports:
+      - "3307:3306"
+    volumes:
+      - sideline_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-psideline_dev_password"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./server
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: sideline_dev_password
+      DB_NAME: sideline_booking
+      JWT_SECRET: local-development-only-change-me
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: "123456"
+      ALLOW_DEBUG_AUTH: "true"
+      ENABLE_MOCK_PAYMENT: "true"
+      TZ: Asia/Shanghai
+    ports:
+      - "3100:3000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  sideline_mysql_data:
