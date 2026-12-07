@@ -1,7 +1,10 @@
 const automator = require("miniprogram-automator");
+const path = require("node:path");
 
-const cliPath = "/Applications/wechatwebdevtools.app/Contents/MacOS/cli";
-const projectPath = "/Users/wangjiawei/got-production/miniprogram";
+const cliPath =
+  process.env.WECHAT_DEVTOOLS_CLI ||
+  "/Applications/wechatwebdevtools.app/Contents/MacOS/cli";
+const projectPath = path.resolve(__dirname, "../miniprogram");
 const pages = [
   "/pages/index/index",
   "/pages/booking/booking",
