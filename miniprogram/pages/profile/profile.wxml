@@ -25,29 +25,37 @@
     </view>
   </view>
 
-  <view class="menu">
+  <view class="menu profile-menu">
     <button class="menu__item" bind:tap="openOrders">
       <view class="menu__icon">单</view>
-      <text class="menu__text">我的订单</text>
-      <text class="menu__extra">{{me.orderCount || 0}} 笔</text>
+      <view class="menu__content">
+        <view class="menu__text">我的订单</view>
+        <view class="menu__extra">{{me.orderCount || 0}} 笔</view>
+      </view>
       <text class="menu__arrow">›</text>
     </button>
     <button class="menu__item" bind:tap="openProfile">
       <view class="menu__icon">我</view>
-      <text class="menu__text">个人资料</text>
-      <text class="menu__extra">{{me.phone || '未绑定手机'}}</text>
+      <view class="menu__content">
+        <view class="menu__text">个人资料</view>
+        <view class="menu__extra">{{me.phone || '未绑定手机'}}</view>
+      </view>
       <text class="menu__arrow">›</text>
     </button>
     <button class="menu__item" bind:tap="contact">
       <view class="menu__icon">电</view>
-      <text class="menu__text">联系场馆</text>
-      <text class="menu__extra">0571-8800 1888</text>
+      <view class="menu__content">
+        <view class="menu__text">联系场馆</view>
+        <view class="menu__extra">0571-8800 1888</view>
+      </view>
       <text class="menu__arrow">›</text>
     </button>
     <button class="menu__item" bind:tap="openAdmin">
       <view class="menu__icon">管</view>
-      <text class="menu__text">运营管理入口</text>
-      <text class="menu__extra">管理员</text>
+      <view class="menu__content">
+        <view class="menu__text">运营管理入口</view>
+        <view class="menu__extra">管理员</view>
+      </view>
       <text class="menu__arrow">›</text>
     </button>
   </view>

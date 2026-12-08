@@ -996,8 +996,12 @@ image {
 
 .menu__item {
   display: flex;
+  width: 100%;
+  min-width: 0;
   min-height: 104rpx;
   align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
   gap: 18rpx;
   border-bottom: 1rpx solid rgba(16, 38, 29, 0.07);
   padding: 0 26rpx;
@@ -1022,17 +1026,34 @@ image {
 }
 
 .menu__text {
-  flex: 1;
+  flex: 0 0 auto;
   font-size: 25rpx;
   font-weight: 650;
+  white-space: nowrap;
+}
+
+.menu__content {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
 }
 
 .menu__extra {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
   color: #6f786f;
-  font-size: 20rpx;
+  font-size: 19rpx;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .menu__arrow {
+  flex: 0 0 auto;
   color: #9ca29d;
   font-size: 28rpx;
 }

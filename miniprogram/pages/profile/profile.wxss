@@ -1,1 +1,24 @@
-/* 使用全局个人中心样式 */
+.profile-menu .menu__item {
+  display: flex !important;
+  width: 100% !important;
+  justify-content: flex-start !important;
+}
+
+.profile-menu .menu__content {
+  width: 0;
+  flex: 1 1 auto !important;
+}
+
+.profile-menu .menu__text {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.profile-menu .menu__extra {
+  flex: 0 1 auto;
+  max-width: 300rpx;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -7,7 +7,11 @@
     data-index="{{index}}"
     bind:tap="switchTab"
   >
-    <view class="tabbar__icon tabbar__icon--{{item.icon}}"></view>
-    <text>{{item.text}}</text>
+    <image
+      class="tabbar__icon"
+      src="{{active === index ? item.activeIcon : item.icon}}"
+      mode="aspectFit"
+    />
+    <text class="tabbar__label">{{item.text}}</text>
   </view>
 </view>
