@@ -47,14 +47,16 @@
         >
           <text class="court-map__zone-label">{{zone.label}}</text>
           <view class="court-map__grid court-map__grid--{{zone.orientation}}">
-            <button
+            <view
               wx:for="{{zone.pitches}}"
               wx:key="id"
               wx:for-item="court"
               class="court-map__court court-map__court--{{court.orientation}} {{court.selected ? 'is-selected' : ''}}"
+              hover-class="court-map__court--pressed"
+              hover-stay-time="80"
               data-id="{{court.id}}"
               bind:tap="choosePitch"
-            >{{court.shortName}}</button>
+            >{{court.shortName}}</view>
           </view>
         </view>
       </view>
