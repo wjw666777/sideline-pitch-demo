@@ -60,9 +60,10 @@
 .court-map__court {
   display: flex;
   width: 100%;
+  max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  min-height: 56rpx;
+  min-height: 0;
   align-items: center;
   justify-content: center;
   align-self: center;
@@ -76,12 +77,10 @@
 }
 
 .court-map__court--vertical {
-  max-width: 92rpx;
   aspect-ratio: 30 / 50;
 }
 
 .court-map__court--horizontal {
-  max-width: 132rpx;
   aspect-ratio: 50 / 30;
 }
 

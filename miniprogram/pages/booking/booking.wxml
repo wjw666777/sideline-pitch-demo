@@ -25,7 +25,7 @@
         bind:tap="choosePitch"
       >
         <text class="pitch-choice__name">{{item.shortName}}</text>
-        <text class="pitch-choice__meta">{{item.area}}</text>
+        <text class="pitch-choice__meta">{{item.feature}}</text>
         <text class="pitch-choice__available">{{item.availableCount}}个空场</text>
       </button>
     </view>
