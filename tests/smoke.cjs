@@ -29,7 +29,7 @@ async function expectText(page, text, options = {}) {
   const launchPage = await context.newPage();
   watchErrors("launch", launchPage);
   await launchPage.setViewportSize({ width: 1440, height: 1000 });
-  await launchPage.goto(baseUrl, { waitUntil: "networkidle" });
+  await launchPage.goto(baseUrl, { waitUntil: "domcontentloaded" });
   assert.equal(await launchPage.title(), "边线球场 · 订场 Demo");
   await launchPage.getByRole("link", { name: "进入用户端" }).waitFor();
   await launchPage.getByRole("link", { name: "进入运营后台" }).waitFor();
@@ -41,7 +41,7 @@ async function expectText(page, text, options = {}) {
   const userPage = await context.newPage();
   watchErrors("user", userPage);
   await userPage.setViewportSize({ width: 390, height: 844 });
-  await userPage.goto(`${baseUrl}/user/index.html`, { waitUntil: "networkidle" });
+  await userPage.goto(`${baseUrl}/user/index.html`, { waitUntil: "domcontentloaded" });
   await expectText(userPage, "边线·足球公园", { exact: true });
   await expectText(userPage, "查看空场", { exact: true });
   await expectText(userPage, "海口市琼山区滨江足球场", { exact: true });
@@ -122,7 +122,7 @@ async function expectText(page, text, options = {}) {
   const adminPage = await context.newPage();
   watchErrors("admin", adminPage);
   await adminPage.setViewportSize({ width: 1440, height: 1000 });
-  await adminPage.goto(`${baseUrl}/admin/index.html`, { waitUntil: "networkidle" });
+  await adminPage.goto(`${baseUrl}/admin/index.html`, { waitUntil: "domcontentloaded" });
   await expectText(adminPage, "欢迎回来", { exact: true });
   await adminPage.screenshot({
     path: path.join(screenshotDir, "07-admin-login.png"),
