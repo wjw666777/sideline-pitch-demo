@@ -24,6 +24,10 @@
         <input class="input" type="number" value="{{form.autoCancelMinutes}}" data-field="autoCancelMinutes" data-numeric="true" bindinput="input" />
       </label>
     </view>
+    <label class="field">
+      <text class="field__label">用户端置顶饮品上限</text>
+      <input class="input" type="number" value="{{form.maxPinnedBeverages}}" data-field="maxPinnedBeverages" data-numeric="true" bindinput="input" />
+    </label>
     <view class="row between" style="margin-top:26rpx;padding:22rpx;background:#f7f4eb;border-radius:20rpx">
       <view><text style="font-size:24rpx;font-weight:650">允许连续预约多个时段</text><view class="caption">关闭后单次只能预约 1 小时</view></view>
       <switch checked="{{form.allowMultipleHours}}" bindchange="switchChange" color="#286c50" />

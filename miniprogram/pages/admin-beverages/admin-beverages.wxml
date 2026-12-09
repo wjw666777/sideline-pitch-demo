@@ -1,0 +1,57 @@
+<view class="admin-page">
+  <view class="admin-header">
+    <view>
+      <view class="admin-title">饮品管理</view>
+      <text class="admin-subtitle">{{pinnedCount}} 个置顶 · 库存 {{totalStock}} 瓶</text>
+    </view>
+    <button class="btn btn--primary btn--small" bind:tap="openCreate">＋ 新增饮品</button>
+  </view>
+  <admin-nav active="beverages" />
+
+  <view wx:if="{{loading}}" class="empty"><view class="empty__mark">饮</view><view class="empty__title">正在加载</view></view>
+  <view wx:for="{{beverages}}" wx:key="id" class="admin-card beverage-admin-card">
+    <view class="row">
+      <view class="addon-item__mark">{{item.mark}}</view>
+      <view class="grow" style="margin-left:18rpx">
+        <view class="row">
+          <text class="admin-card__title">{{item.name}}</text>
+          <text wx:if="{{item.pinned}}" class="status status--paid" style="margin-left:12rpx">置顶</text>
+        </view>
+        <text class="admin-row__sub">{{item.category}} · 库存 {{item.stock}} 瓶</text>
+      </view>
+      <text class="status status--{{item.active ? 'paid' : 'cancelled'}}">{{item.active ? '售卖中' : '已下架'}}</text>
+    </view>
+    <view class="beverage-admin-prices">
+      <view><text>按瓶</text><strong>{{item.bottlePriceText}}</strong></view>
+      <view><text>按箱</text><strong>{{item.boxPriceText}} · {{item.unitsPerBox}}瓶</strong></view>
+    </view>
+    <view class="row" style="justify-content:flex-end;gap:10rpx">
+      <button class="btn btn--secondary btn--small" data-id="{{item.id}}" bind:tap="togglePin">{{item.pinned ? '取消置顶' : '置顶'}}</button>
+      <button class="btn btn--secondary btn--small" data-id="{{item.id}}" bind:tap="toggleActive">{{item.active ? '下架' : '上架'}}</button>
+      <button class="btn btn--dark btn--small" data-id="{{item.id}}" bind:tap="openEdit">编辑</button>
+    </view>
+  </view>
+
+  <view wx:if="{{formVisible}}" class="admin-modal-mask" bind:tap="closeForm">
+    <view class="admin-modal" catch:tap="noop">
+      <view class="row between">
+        <view class="admin-title" style="font-size:36rpx">{{form.id ? '编辑饮品' : '新增饮品'}}</view>
+        <button class="btn btn--secondary btn--small" bind:tap="closeForm">关闭</button>
+      </view>
+      <view class="field-row">
+        <label class="field"><text class="field__label">饮品名称</text><input class="input" value="{{form.name}}" data-field="name" bindinput="input" /></label>
+        <label class="field"><text class="field__label">分类</text><input class="input" value="{{form.category}}" data-field="category" bindinput="input" /></label>
+      </view>
+      <view class="field-row">
+        <label class="field"><text class="field__label">图标文字</text><input class="input" value="{{form.mark}}" maxlength="1" data-field="mark" bindinput="input" /></label>
+        <label class="field"><text class="field__label">库存（瓶）</text><input class="input" type="number" value="{{form.stock}}" data-field="stock" bindinput="input" /></label>
+      </view>
+      <view class="field-row">
+        <label class="field"><text class="field__label">按瓶价</text><input class="input" type="digit" value="{{form.bottlePrice}}" data-field="bottlePrice" bindinput="input" /></label>
+        <label class="field"><text class="field__label">按箱价</text><input class="input" type="digit" value="{{form.boxPrice}}" data-field="boxPrice" bindinput="input" /></label>
+      </view>
+      <label class="field"><text class="field__label">每箱瓶数</text><input class="input" type="number" value="{{form.unitsPerBox}}" data-field="unitsPerBox" bindinput="input" /></label>
+      <button class="btn btn--primary btn--block" style="margin-top:26rpx" loading="{{saving}}" bind:tap="save">保存饮品</button>
+    </view>
+  </view>
+</view>

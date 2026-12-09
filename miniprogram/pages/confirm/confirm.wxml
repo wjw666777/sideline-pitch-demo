@@ -42,6 +42,55 @@
       </label>
     </view>
 
+    <view wx:if="{{beverages.length}}" class="form-card addon-card">
+      <view class="addon-head">
+        <view>
+          <view class="form-card__title">饮品加购</view>
+          <view class="caption">仅展示场馆置顶饮品，可与场地费一起结算</view>
+        </view>
+        <text class="addon-head__badge">{{beverageSelectedCount ? '已选 ' + beverageSelectedCount + ' 项' : '按需加购'}}</text>
+      </view>
+      <view class="addon-list">
+        <view wx:for="{{beverages}}" wx:key="id" class="addon-item">
+          <view class="addon-item__identity">
+            <view class="addon-item__mark">{{item.mark}}</view>
+            <view class="grow">
+              <view class="addon-item__name">{{item.name}}</view>
+              <view class="addon-item__stock">{{item.category}} · 库存 {{item.stock}} 瓶</view>
+            </view>
+          </view>
+          <view class="addon-options">
+            <view class="addon-option {{item.bottleQty ? 'is-selected' : ''}}">
+              <view class="addon-option__copy">
+                <view class="addon-option__title">按瓶</view>
+                <view class="addon-option__price">{{item.bottlePriceText}}/瓶</view>
+              </view>
+              <view class="quantity-control">
+                <button type="button" data-index="{{index}}" data-unit="bottle" data-delta="-1" bind:tap="changeBeverage">−</button>
+                <text>{{item.bottleQty}}</text>
+                <button type="button" data-index="{{index}}" data-unit="bottle" data-delta="1" bind:tap="changeBeverage">＋</button>
+              </view>
+            </view>
+            <view class="addon-option {{item.boxQty ? 'is-selected' : ''}}">
+              <view class="addon-option__copy">
+                <view class="addon-option__title">按箱</view>
+                <view class="addon-option__price">{{item.boxPriceText}}/箱 · {{item.unitsPerBox}}瓶</view>
+              </view>
+              <view class="quantity-control">
+                <button type="button" data-index="{{index}}" data-unit="box" data-delta="-1" bind:tap="changeBeverage">−</button>
+                <text>{{item.boxQty}}</text>
+                <button type="button" data-index="{{index}}" data-unit="box" data-delta="1" bind:tap="changeBeverage">＋</button>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{beverageSelectedCount}}" class="addon-total">
+        <text>饮品合计</text>
+        <strong>{{beverageTotalText}}</strong>
+      </view>
+    </view>
+
     <view class="notice-banner">
       <view class="notice-banner__mark">i</view>
       <text class="grow">{{settings.announcement}}</text>
@@ -51,7 +100,7 @@
   <view class="sticky-bar sticky-bar--plain">
     <view class="grow">
       <text class="caption">应付金额</text>
-      <view style="margin-top:5rpx;font-size:38rpx;font-weight:780">{{amountText}}</view>
+      <view style="margin-top:5rpx;font-size:38rpx;font-weight:780">{{grandTotalText}}</view>
     </view>
     <button class="btn btn--primary" loading="{{submitting}}" bind:tap="submit">提交订单</button>
   </view>

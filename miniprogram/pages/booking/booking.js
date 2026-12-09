@@ -7,8 +7,10 @@ Page({
     dates: [],
     selectedDate: "",
     pitches: [],
+    mapZones: [],
     selectedPitchId: "",
     selectedPitch: null,
+    selectedPitchOrientationText: "",
     slots: [],
     selectedTimes: [],
     selectedTotal: 0,
@@ -55,6 +57,9 @@ Page({
         pitches,
         selectedPitchId: selected ? selected.id : "",
         selectedPitch: selected,
+        selectedPitchOrientationText:
+          selected && selected.orientation === "vertical" ? "竖放" : "横放",
+        mapZones: this.buildMapZones(pitches, selected ? selected.id : ""),
       });
       if (selected) await this.loadSlots(selected);
       else this.setData({ slots: [], loading: false });
@@ -79,6 +84,23 @@ Page({
     });
   },
 
+  buildMapZones(pitches, selectedId) {
+    const definitions = [
+      { key: "A", label: "A区 · 左侧", orientation: "vertical" },
+      { key: "B", label: "B区 · 中部", orientation: "horizontal" },
+      { key: "C", label: "C区 · 右侧", orientation: "horizontal" },
+    ];
+    return definitions.map((zone) => ({
+      ...zone,
+      pitches: pitches
+        .filter((pitch) => pitch.zone === zone.key)
+        .map((pitch) => ({
+          ...pitch,
+          selected: pitch.id === selectedId,
+        })),
+    }));
+  },
+
   chooseDate(event) {
     const selectedDate = event.currentTarget.dataset.date;
     getApp().globalData.bookingSelection = {
@@ -99,7 +121,14 @@ Page({
       pitchId,
       times: [],
     };
-    this.setData({ selectedPitchId: pitchId, selectedPitch: pitch, selectedTimes: [], selectedTotal: 0 });
+    this.setData({
+      selectedPitchId: pitchId,
+      selectedPitch: pitch,
+      selectedPitchOrientationText: pitch.orientation === "vertical" ? "竖放" : "横放",
+      selectedTimes: [],
+      selectedTotal: 0,
+      mapZones: this.buildMapZones(this.data.pitches, pitchId),
+    });
     this.loadSlots(pitch).catch((error) => util.toast(error.message, "error"));
   },
 

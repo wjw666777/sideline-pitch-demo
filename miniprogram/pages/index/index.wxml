@@ -8,7 +8,7 @@
     <view class="hero">
       <image class="hero__image" src="/assets/images/pitch-hero.jpg" mode="aspectFill" />
       <view class="hero__body">
-        <view class="hero__pill">今日开放 · {{venue.openTime}}—{{venue.closeTime}}</view>
+        <view class="hero__pill">今日开放 · 11 片灯光场地 · {{venue.openTime}}—{{venue.closeTime}}</view>
         <view class="hero__title">{{venue.name}}\n今晚，踢一场。</view>
         <view class="hero__meta">
           <view class="hero__location" bind:tap="openMap">

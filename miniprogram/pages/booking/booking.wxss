@@ -1,1 +1,90 @@
-/* 复用 app.wxss 的订场布局 */
+.court-map-card {
+  margin-top: 24rpx;
+  border-radius: 30rpx;
+  padding: 24rpx;
+  background: #eeebe1;
+}
+
+.court-map {
+  display: grid;
+  min-height: 318rpx;
+  grid-template-columns: 1.05fr 0.9fr 1.25fr;
+  gap: 12rpx;
+}
+
+.court-map__zone {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12rpx;
+  border-radius: 20rpx;
+  padding: 12rpx;
+  background: rgba(255, 254, 249, 0.58);
+}
+
+.court-map__zone-label {
+  color: #7b847d;
+  font-size: 16rpx;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.court-map__grid {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  gap: 7rpx;
+}
+
+.court-map__grid--vertical {
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+}
+
+.court-map__grid--horizontal {
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+}
+
+.court-map__zone--B .court-map__grid--horizontal {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(3, 1fr);
+}
+
+.court-map__court {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 56rpx;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  border: 1rpx solid rgba(16, 38, 29, 0.14);
+  border-radius: 12rpx;
+  color: #47544c;
+  background: #ddded5;
+  font-family: "DIN Alternate", sans-serif;
+  font-size: 18rpx;
+  font-weight: 700;
+}
+
+.court-map__court--vertical {
+  max-width: 92rpx;
+  aspect-ratio: 30 / 50;
+}
+
+.court-map__court--horizontal {
+  max-width: 132rpx;
+  aspect-ratio: 50 / 30;
+}
+
+.court-map__zone--C .court-map__grid {
+  align-content: center;
+}
+
+.court-map__court.is-selected {
+  border-color: #0e4634;
+  color: #10261d;
+  background: #d7f36b;
+  box-shadow: 0 0 0 4rpx rgba(215, 243, 107, 0.35);
+}

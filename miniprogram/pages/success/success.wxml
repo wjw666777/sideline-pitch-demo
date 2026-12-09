@@ -18,5 +18,9 @@
       <button class="btn btn--secondary grow" bind:tap="home">返回首页</button>
       <button class="btn btn--primary grow" bind:tap="voucher">查看凭证</button>
     </view>
+    <view wx:if="{{order.beverages.length}}" class="notice-banner" style="text-align:left">
+      <view class="notice-banner__mark">饮</view>
+      <text class="grow">已加购 {{order.beverages.length}} 项饮品，金额已并入订单合计。</text>
+    </view>
   </view>
 </view>

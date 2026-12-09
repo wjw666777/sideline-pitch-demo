@@ -113,6 +113,9 @@ router.get(
         area: pitch.area,
         feature: pitch.feature,
         status: pitch.status,
+        zone: pitch.zone || "",
+        sourceLabel: pitch.source_label || "",
+        orientation: pitch.orientation || "horizontal",
         availableCount: Number(pitch.available_count || 0),
         minPrice: pitch.min_price == null ? null : Number(pitch.min_price),
       }))
@@ -161,9 +164,42 @@ router.get(
       refundHours: Number(rules.refundHours || 12),
       autoCancelMinutes: Number(rules.autoCancelMinutes || 15),
       allowMultipleHours: Boolean(rules.allowMultipleHours),
+      maxPinnedBeverages: Number(rules.maxPinnedBeverages || 3),
       announcement: rules.announcement || "",
       servicePhone: rules.servicePhone || "",
     });
+  })
+);
+
+router.get(
+  "/beverages",
+  asyncHandler(async (_req, res) => {
+    const pool = await getPool();
+    const [settingRows] = await pool.query(
+      "SELECT value_json FROM settings WHERE setting_key = 'booking_rules'"
+    );
+    const raw = settingRows[0]?.value_json || {};
+    const rules = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const limit = Math.max(Number(rules.maxPinnedBeverages || 3), 1);
+    const [rows] = await pool.query(
+      `SELECT * FROM beverages
+       WHERE active = 1 AND pinned = 1
+       ORDER BY sort_order, name LIMIT ?`,
+      [limit]
+    );
+    ok(
+      res,
+      rows.map((beverage) => ({
+        id: beverage.id,
+        name: beverage.name,
+        category: beverage.category,
+        mark: beverage.mark,
+        bottlePrice: Number(beverage.bottle_price),
+        boxPrice: Number(beverage.box_price),
+        unitsPerBox: Number(beverage.units_per_box),
+        stock: Number(beverage.stock),
+      }))
+    );
   })
 );
 

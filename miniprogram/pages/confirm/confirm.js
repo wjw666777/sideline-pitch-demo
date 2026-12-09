@@ -11,6 +11,13 @@ Page({
     amountText: "",
     endTime: "",
     settings: {},
+    beverages: [],
+    beverageLines: [],
+    beverageSelectedCount: 0,
+    beverageTotal: 0,
+    beverageTotalText: "¥0",
+    grandTotal: 0,
+    grandTotalText: "¥0",
     submitting: false,
   },
 
@@ -27,16 +34,30 @@ Page({
       draft,
       endTime: end,
       amountText: util.money(draft.amount),
+      grandTotal: Number(draft.amount),
+      grandTotalText: util.money(draft.amount),
     });
     try {
-      const [me, settings] = await Promise.all([
+      const [me, settings, beverages] = await Promise.all([
         api.get("/me"),
         api.get("/public/settings"),
+        api.get("/public/beverages"),
       ]);
+      const decoratedBeverages = beverages.map((beverage) => ({
+        ...beverage,
+        bottleQty: 0,
+        boxQty: 0,
+        bottlePriceText: util.money(beverage.bottlePrice),
+        boxPriceText: util.money(beverage.boxPrice),
+      }));
+      const grandTotal = Number(draft.amount);
       this.setData({
         name: me.nickname || "",
         phone: me.phone || "",
         settings,
+        beverages: decoratedBeverages,
+        grandTotal,
+        grandTotalText: util.money(grandTotal),
       });
     } catch (error) {
       util.toast(error.message || "加载失败", "error");
@@ -45,6 +66,59 @@ Page({
 
   input(event) {
     this.setData({ [event.currentTarget.dataset.field]: event.detail.value });
+  },
+
+  changeBeverage(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    const unit = event.currentTarget.dataset.unit;
+    const delta = Number(event.currentTarget.dataset.delta);
+    const beverage = this.data.beverages[index];
+    if (!beverage) return;
+    const field = unit === "bottle" ? "bottleQty" : "boxQty";
+    const current = Number(beverage[field] || 0);
+    const next = Math.max(current + delta, 0);
+    const otherBottles =
+      Number(unit === "bottle" ? beverage.boxQty : beverage.bottleQty) *
+      (unit === "bottle" ? beverage.unitsPerBox : 1);
+    const nextBottles = next * (unit === "box" ? beverage.unitsPerBox : 1);
+    if (delta > 0 && otherBottles + nextBottles > beverage.stock) {
+      util.toast(`${beverage.name}库存不足`);
+      return;
+    }
+    this.setData({ [`beverages[${index}].${field}`]: next });
+    this.recalculateBeverages();
+  },
+
+  recalculateBeverages() {
+    const lines = [];
+    let amount = 0;
+    this.data.beverages.forEach((beverage) => {
+      if (beverage.bottleQty > 0) {
+        lines.push({
+          beverageId: beverage.id,
+          unit: "bottle",
+          quantity: beverage.bottleQty,
+        });
+        amount += beverage.bottleQty * beverage.bottlePrice;
+      }
+      if (beverage.boxQty > 0) {
+        lines.push({
+          beverageId: beverage.id,
+          unit: "box",
+          quantity: beverage.boxQty,
+        });
+        amount += beverage.boxQty * beverage.boxPrice;
+      }
+    });
+    const grandTotal = Number(this.data.draft.amount) + amount;
+    this.setData({
+      beverageLines: lines,
+      beverageSelectedCount: lines.length,
+      beverageTotal: amount,
+      beverageTotalText: util.money(amount),
+      grandTotal,
+      grandTotalText: util.money(grandTotal),
+    });
   },
 
   async submit() {
@@ -64,6 +138,7 @@ Page({
         customerPhone: this.data.phone,
         teamName: this.data.team,
         note: this.data.note,
+        beverages: this.data.beverageLines,
       });
       util.clearDraft();
       util.saveActiveOrder(order.id);

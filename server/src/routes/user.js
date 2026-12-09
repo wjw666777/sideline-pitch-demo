@@ -27,6 +27,98 @@ async function getRules(connection) {
   return typeof raw === "string" ? JSON.parse(raw) : raw;
 }
 
+async function normalizeBeverageSelections(connection, selections = []) {
+  const merged = new Map();
+  for (const line of selections) {
+    const quantity = Math.floor(Number(line.quantity || 0));
+    if (!line.beverageId || !["bottle", "box"].includes(line.unit) || quantity <= 0) continue;
+    const key = `${line.beverageId}:${line.unit}`;
+    merged.set(key, (merged.get(key) || 0) + quantity);
+  }
+  if (!merged.size) return { lines: [], amount: 0 };
+
+  const ids = [...new Set([...merged.keys()].map((key) => key.split(":")[0]))];
+  const placeholders = ids.map(() => "?").join(",");
+  const [rows] = await connection.query(
+    `SELECT * FROM beverages WHERE id IN (${placeholders}) FOR UPDATE`,
+    ids
+  );
+  const beverages = new Map(rows.map((row) => [row.id, row]));
+  const requestedByBeverage = new Map();
+  const lines = [];
+
+  for (const [key, quantity] of merged.entries()) {
+    const [beverageId, unit] = key.split(":");
+    const beverage = beverages.get(beverageId);
+    if (!beverage || !beverage.active || !beverage.pinned) {
+      throw new ApiError(409, "BEVERAGE_UNAVAILABLE", "所选饮品已下架，请重新选择");
+    }
+    const bottleCount = quantity * (unit === "box" ? Number(beverage.units_per_box) : 1);
+    const totalRequested = (requestedByBeverage.get(beverageId) || 0) + bottleCount;
+    if (totalRequested > Number(beverage.stock)) {
+      throw new ApiError(409, "BEVERAGE_STOCK_INSUFFICIENT", `${beverage.name}库存不足`);
+    }
+    requestedByBeverage.set(beverageId, totalRequested);
+    const unitPrice = Number(unit === "box" ? beverage.box_price : beverage.bottle_price);
+    lines.push({
+      beverageId,
+      beverageName: beverage.name,
+      unit,
+      unitLabel: unit === "box" ? `箱（${beverage.units_per_box}瓶）` : "瓶",
+      quantity,
+      unitPrice,
+      bottleCount,
+      amount: unitPrice * quantity,
+    });
+  }
+  return {
+    lines,
+    amount: lines.reduce((sum, line) => sum + line.amount, 0),
+  };
+}
+
+async function restoreOrderBeverages(connection, orderId) {
+  const [rows] = await connection.query(
+    "SELECT beverage_id, bottle_count FROM order_beverages WHERE order_id = ?",
+    [orderId]
+  );
+  for (const row of rows) {
+    await connection.query(
+      "UPDATE beverages SET stock = stock + ? WHERE id = ?",
+      [row.bottle_count, row.beverage_id]
+    );
+  }
+}
+
+async function attachOrderBeverages(db, rows) {
+  if (!rows.length) return rows;
+  const ids = rows.map((row) => row.id);
+  const placeholders = ids.map(() => "?").join(",");
+  const [beverageRows] = await db.query(
+    `SELECT order_id, beverage_id, beverage_name, unit, quantity, unit_price, bottle_count, amount
+     FROM order_beverages WHERE order_id IN (${placeholders}) ORDER BY id`,
+    ids
+  );
+  const grouped = new Map();
+  for (const row of beverageRows) {
+    if (!grouped.has(row.order_id)) grouped.set(row.order_id, []);
+    grouped.get(row.order_id).push({
+      beverageId: row.beverage_id,
+      name: row.beverage_name,
+      unit: row.unit,
+      unitLabel: row.unit === "box" ? `箱（${Math.round(row.bottle_count / row.quantity)}瓶）` : "瓶",
+      quantity: Number(row.quantity),
+      unitPrice: Number(row.unit_price),
+      bottleCount: Number(row.bottle_count),
+      amount: Number(row.amount),
+    });
+  }
+  rows.forEach((row) => {
+    row._beverages = grouped.get(row.id) || [];
+  });
+  return rows;
+}
+
 async function releaseOrderSlots(connection, orderId) {
   await connection.query(
     `UPDATE slot_inventory s
@@ -55,6 +147,7 @@ async function expirePendingOrders() {
     try {
       await connection.beginTransaction();
       await releaseOrderSlots(connection, row.id);
+      await restoreOrderBeverages(connection, row.id);
       await connection.query("UPDATE orders SET status = 'cancelled' WHERE id = ? AND status = 'pending'", [
         row.id,
       ]);
@@ -81,6 +174,7 @@ async function loadOrder(orderId, userId, connection = null) {
     [orderId, userId, userId]
   );
   if (!rows.length) throw new ApiError(404, "ORDER_NOT_FOUND", "订单不存在");
+  await attachOrderBeverages(db, rows);
   return rows[0];
 }
 
@@ -174,7 +268,12 @@ router.post(
       if (unavailable) {
         throw new ApiError(409, "SLOT_UNAVAILABLE", `${unavailable.start_time} 已被预订或关闭`);
       }
-      const amount = slots.reduce((sum, slot) => sum + Number(slot.price), 0);
+      const courtAmount = slots.reduce((sum, slot) => sum + Number(slot.price), 0);
+      const beverageCart = await normalizeBeverageSelections(
+        connection,
+        req.body.beverages || []
+      );
+      const amount = courtAmount + beverageCart.amount;
       const id = uuid();
       const number = orderNo();
       const startTime = times[0];
@@ -182,9 +281,10 @@ router.post(
       await connection.query(
         `INSERT INTO orders
           (id, order_no, user_id, venue_name, pitch_id, pitch_name, booking_date,
-           start_time, end_time, duration_hours, amount, status, customer_name,
+           start_time, end_time, duration_hours, court_amount, beverage_amount, amount,
+           status, customer_name,
            customer_phone, team_name, note, source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, 'miniprogram')`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, 'miniprogram')`,
         [
           id,
           number,
@@ -196,6 +296,8 @@ router.post(
           startTime,
           endTime,
           times.length,
+          courtAmount,
+          beverageCart.amount,
           amount,
           customerName,
           customerPhone,
@@ -214,7 +316,29 @@ router.post(
           [id, slot.id]
         );
       }
+      for (const line of beverageCart.lines) {
+        await connection.query(
+          `INSERT INTO order_beverages
+            (order_id, beverage_id, beverage_name, unit, quantity, unit_price, bottle_count, amount)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            id,
+            line.beverageId,
+            line.beverageName,
+            line.unit,
+            line.quantity,
+            line.unitPrice,
+            line.bottleCount,
+            line.amount,
+          ]
+        );
+        await connection.query(
+          "UPDATE beverages SET stock = stock - ? WHERE id = ? AND stock >= ?",
+          [line.bottleCount, line.beverageId, line.bottleCount]
+        );
+      }
       const [orderRows] = await connection.query("SELECT * FROM orders WHERE id = ?", [id]);
+      await attachOrderBeverages(connection, orderRows);
       await connection.commit();
       ok(res, normalizeOrder(orderRows[0]), 201);
     } catch (error) {
@@ -251,6 +375,7 @@ router.get(
        ORDER BY o.created_at DESC LIMIT 100`,
       params
     );
+    await attachOrderBeverages(pool, rows);
     ok(res, rows.map(normalizeOrder));
   })
 );
@@ -312,6 +437,7 @@ router.post(
         throw new ApiError(409, "ORDER_STATUS_INVALID", "只有待支付订单可以直接取消");
       }
       await releaseOrderSlots(connection, order.id);
+      await restoreOrderBeverages(connection, order.id);
       await connection.query("UPDATE orders SET status = 'cancelled' WHERE id = ?", [order.id]);
       const updated = await loadOrder(order.id, req.user.id, connection);
       await connection.commit();

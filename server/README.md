@@ -31,10 +31,14 @@ npm run test:integration
 - `POST /api/orders`
 - `POST /api/orders/:id/pay-mock`
 - `POST /api/orders/:id/refund`
+- `GET /api/public/beverages`
 - `POST /api/admin/login`
 - `GET /api/admin/dashboard`
 - `GET /api/admin/orders`
 - `GET /api/admin/schedule`
+- `GET /api/admin/beverages`
+- `POST /api/admin/beverages`
+- `POST /api/admin/beverages/:id/toggle-pin`
 - `PATCH /api/admin/pitches/:id`
 - `PATCH /api/admin/venue`
 - `PATCH /api/admin/settings`

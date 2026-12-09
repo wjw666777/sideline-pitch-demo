@@ -105,6 +105,12 @@ function orderView(order) {
     day: parts.day,
     month: parts.month,
     amountText: money(order.amount),
+    beverageAmountText: money(order.beverageAmount),
+    beverages: (order.beverages || []).map((line) => ({
+      ...line,
+      key: `${line.beverageId}-${line.unit}`,
+      amountText: money(line.amount),
+    })),
     createdText: formatDateTime(order.createdAt),
     teamText: (order.customer && order.customer.team) || "个人预约",
     noteText: order.note || "无",

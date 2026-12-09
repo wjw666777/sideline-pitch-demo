@@ -78,6 +78,47 @@ async function releaseOrderSlots(connection, orderId) {
   );
 }
 
+async function restoreOrderBeverages(connection, orderId) {
+  const [rows] = await connection.query(
+    "SELECT beverage_id, bottle_count FROM order_beverages WHERE order_id = ?",
+    [orderId]
+  );
+  for (const row of rows) {
+    await connection.query(
+      "UPDATE beverages SET stock = stock + ? WHERE id = ?",
+      [row.bottle_count, row.beverage_id]
+    );
+  }
+}
+
+async function attachOrderBeverages(db, rows) {
+  if (!rows.length) return;
+  const ids = rows.map((row) => row.id);
+  const placeholders = ids.map(() => "?").join(",");
+  const [beverageRows] = await db.query(
+    `SELECT order_id, beverage_id, beverage_name, unit, quantity, unit_price, bottle_count, amount
+     FROM order_beverages WHERE order_id IN (${placeholders}) ORDER BY id`,
+    ids
+  );
+  const grouped = new Map();
+  for (const row of beverageRows) {
+    if (!grouped.has(row.order_id)) grouped.set(row.order_id, []);
+    grouped.get(row.order_id).push({
+      beverageId: row.beverage_id,
+      name: row.beverage_name,
+      unit: row.unit,
+      unitLabel: row.unit === "box" ? `箱（${Math.round(row.bottle_count / row.quantity)}瓶）` : "瓶",
+      quantity: Number(row.quantity),
+      unitPrice: Number(row.unit_price),
+      bottleCount: Number(row.bottle_count),
+      amount: Number(row.amount),
+    });
+  }
+  rows.forEach((row) => {
+    row._beverages = grouped.get(row.id) || [];
+  });
+}
+
 async function adminOrder(orderId, connection = null) {
   const db = connection || (await getPool());
   const [rows] = await db.query(
@@ -90,6 +131,7 @@ async function adminOrder(orderId, connection = null) {
     [orderId]
   );
   if (!rows.length) throw new ApiError(404, "ORDER_NOT_FOUND", "订单不存在");
+  await attachOrderBeverages(db, rows);
   return rows[0];
 }
 
@@ -192,6 +234,7 @@ router.get(
        ORDER BY o.created_at DESC LIMIT ? OFFSET ?`,
       [...params, limit, (page - 1) * limit]
     );
+    await attachOrderBeverages(pool, rows);
     ok(res, {
       items: rows.map(normalizeOrder),
       total: Number(countRows[0].total || 0),
@@ -267,6 +310,7 @@ router.post(
         throw new ApiError(409, "ORDER_STATUS_INVALID", "当前订单无法取消");
       }
       await releaseOrderSlots(connection, order.id);
+      await restoreOrderBeverages(connection, order.id);
       await connection.query(
         `UPDATE orders SET status = ? WHERE id = ?`,
         [order.status === "paid" ? "refunded" : "cancelled", order.id]
@@ -295,6 +339,7 @@ router.post(
         throw new ApiError(409, "ORDER_STATUS_INVALID", "订单不在退款处理中");
       }
       await releaseOrderSlots(connection, order.id);
+      await restoreOrderBeverages(connection, order.id);
       await connection.query("UPDATE orders SET status = 'refunded' WHERE id = ?", [order.id]);
       await connection.query(
         `UPDATE refunds SET status = 'approved', reviewed_by = ?, reviewed_at = NOW()
@@ -478,6 +523,166 @@ router.patch(
   })
 );
 
+function beveragePayload(body, current = {}) {
+  const name = String(body.name ?? current.name ?? "").trim();
+  const category = String(body.category ?? current.category ?? "").trim();
+  const mark = String(body.mark ?? current.mark ?? name.slice(0, 1)).trim().slice(0, 1);
+  const bottlePrice = Number(body.bottlePrice ?? current.bottle_price ?? 0);
+  const boxPrice = Number(body.boxPrice ?? current.box_price ?? 0);
+  const unitsPerBox = Math.floor(Number(body.unitsPerBox ?? current.units_per_box ?? 1));
+  const stock = Math.floor(Number(body.stock ?? current.stock ?? 0));
+  if (!name || !category) {
+    throw new ApiError(400, "VALIDATION_ERROR", "饮品名称和分类不能为空");
+  }
+  if (bottlePrice < 0 || boxPrice < 0 || unitsPerBox < 1 || stock < 0) {
+    throw new ApiError(400, "VALIDATION_ERROR", "饮品价格、箱规或库存不合法");
+  }
+  return { name, category, mark, bottlePrice, boxPrice, unitsPerBox, stock };
+}
+
+router.get(
+  "/beverages",
+  asyncHandler(async (_req, res) => {
+    const pool = await getPool();
+    const [rows] = await pool.query("SELECT * FROM beverages ORDER BY pinned DESC, sort_order");
+    ok(
+      res,
+      rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        category: row.category,
+        mark: row.mark,
+        bottlePrice: Number(row.bottle_price),
+        boxPrice: Number(row.box_price),
+        unitsPerBox: Number(row.units_per_box),
+        stock: Number(row.stock),
+        active: Boolean(row.active),
+        pinned: Boolean(row.pinned),
+      }))
+    );
+  })
+);
+
+router.post(
+  "/beverages",
+  asyncHandler(async (req, res) => {
+    const payload = beveragePayload(req.body);
+    const pool = await getPool();
+    const id = `BEV-${uuid().replaceAll("-", "").slice(0, 10).toUpperCase()}`;
+    const [sortRows] = await pool.query(
+      "SELECT COALESCE(MAX(sort_order), 0) AS max_order FROM beverages"
+    );
+    await pool.query(
+      `INSERT INTO beverages
+        (id, name, category, mark, bottle_price, box_price, units_per_box, stock,
+         active, pinned, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)`,
+      [
+        id,
+        payload.name,
+        payload.category,
+        payload.mark,
+        payload.bottlePrice,
+        payload.boxPrice,
+        payload.unitsPerBox,
+        payload.stock,
+        Number(sortRows[0].max_order || 0) + 1,
+      ]
+    );
+    const [rows] = await pool.query("SELECT * FROM beverages WHERE id = ?", [id]);
+    ok(res, rows[0], 201);
+  })
+);
+
+router.patch(
+  "/beverages/:id",
+  asyncHandler(async (req, res) => {
+    const pool = await getPool();
+    const [existingRows] = await pool.query("SELECT * FROM beverages WHERE id = ?", [
+      req.params.id,
+    ]);
+    if (!existingRows.length) throw new ApiError(404, "BEVERAGE_NOT_FOUND", "饮品不存在");
+    const payload = beveragePayload(req.body, existingRows[0]);
+    await pool.query(
+      `UPDATE beverages
+       SET name = ?, category = ?, mark = ?, bottle_price = ?, box_price = ?,
+         units_per_box = ?, stock = ?
+       WHERE id = ?`,
+      [
+        payload.name,
+        payload.category,
+        payload.mark,
+        payload.bottlePrice,
+        payload.boxPrice,
+        payload.unitsPerBox,
+        payload.stock,
+        req.params.id,
+      ]
+    );
+    const [rows] = await pool.query("SELECT * FROM beverages WHERE id = ?", [req.params.id]);
+    ok(res, rows[0]);
+  })
+);
+
+router.post(
+  "/beverages/:id/toggle-active",
+  asyncHandler(async (req, res) => {
+    const pool = await getPool();
+    const [rows] = await pool.query("SELECT * FROM beverages WHERE id = ?", [req.params.id]);
+    if (!rows.length) throw new ApiError(404, "BEVERAGE_NOT_FOUND", "饮品不存在");
+    const active = !Boolean(rows[0].active);
+    await pool.query(
+      "UPDATE beverages SET active = ?, pinned = CASE WHEN ? = 0 THEN 0 ELSE pinned END WHERE id = ?",
+      [active ? 1 : 0, active ? 1 : 0, req.params.id]
+    );
+    ok(res, { id: req.params.id, active });
+  })
+);
+
+router.post(
+  "/beverages/:id/toggle-pin",
+  asyncHandler(async (req, res) => {
+    const pool = await getPool();
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [rows] = await connection.query(
+        "SELECT * FROM beverages WHERE id = ? FOR UPDATE",
+        [req.params.id]
+      );
+      if (!rows.length) throw new ApiError(404, "BEVERAGE_NOT_FOUND", "饮品不存在");
+      const beverage = rows[0];
+      if (!beverage.active) {
+        throw new ApiError(409, "BEVERAGE_INACTIVE", "请先上架饮品后再置顶");
+      }
+      const [settingRows] = await connection.query(
+        "SELECT value_json FROM settings WHERE setting_key = 'booking_rules' FOR UPDATE"
+      );
+      const raw = settingRows[0]?.value_json || {};
+      const rules = typeof raw === "string" ? JSON.parse(raw) : raw;
+      const limit = Math.max(Number(rules.maxPinnedBeverages || 3), 1);
+      const [pinnedRows] = await connection.query(
+        "SELECT COUNT(*) AS total FROM beverages WHERE active = 1 AND pinned = 1"
+      );
+      if (!beverage.pinned && Number(pinnedRows[0].total) >= limit) {
+        throw new ApiError(409, "PIN_LIMIT_REACHED", `最多只能置顶 ${limit} 种饮品`);
+      }
+      const pinned = !Boolean(beverage.pinned);
+      await connection.query("UPDATE beverages SET pinned = ? WHERE id = ?", [
+        pinned ? 1 : 0,
+        beverage.id,
+      ]);
+      await connection.commit();
+      ok(res, { id: beverage.id, pinned });
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  })
+);
+
 router.get(
   "/venue",
   asyncHandler(async (_req, res) => {
@@ -580,6 +785,7 @@ router.patch(
       refundHours: Math.max(Number(req.body.refundHours || 12), 0),
       autoCancelMinutes: Math.max(Number(req.body.autoCancelMinutes || 15), 1),
       allowMultipleHours: Boolean(req.body.allowMultipleHours),
+      maxPinnedBeverages: Math.max(Number(req.body.maxPinnedBeverages || 3), 1),
       announcement: String(req.body.announcement || "").trim(),
       servicePhone: String(req.body.servicePhone || "").trim(),
     };
@@ -592,6 +798,12 @@ router.patch(
        ON DUPLICATE KEY UPDATE value_json = VALUES(value_json)`,
       [JSON.stringify(value)]
     );
+    const [pinnedRows] = await pool.query(
+      "SELECT id FROM beverages WHERE active = 1 AND pinned = 1 ORDER BY sort_order, id"
+    );
+    for (const row of pinnedRows.slice(value.maxPinnedBeverages)) {
+      await pool.query("UPDATE beverages SET pinned = 0 WHERE id = ?", [row.id]);
+    }
     ok(res, value);
   })
 );

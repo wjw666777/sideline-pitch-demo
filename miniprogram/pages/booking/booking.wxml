@@ -30,6 +30,36 @@
       </button>
     </view>
 
+    <view class="court-map-card">
+      <view class="section-head" style="margin-bottom:16rpx">
+        <view>
+          <view class="section-title" style="font-size:30rpx">球场分布</view>
+          <view class="section-subtitle">点击球场可快速切换</view>
+        </view>
+        <text class="caption">当前 {{selectedPitchId}} · {{selectedPitchOrientationText}}</text>
+      </view>
+      <view class="court-map">
+        <view
+          wx:for="{{mapZones}}"
+          wx:key="key"
+          wx:for-item="zone"
+          class="court-map__zone court-map__zone--{{zone.key}}"
+        >
+          <text class="court-map__zone-label">{{zone.label}}</text>
+          <view class="court-map__grid court-map__grid--{{zone.orientation}}">
+            <button
+              wx:for="{{zone.pitches}}"
+              wx:key="id"
+              wx:for-item="court"
+              class="court-map__court court-map__court--{{court.orientation}} {{court.selected ? 'is-selected' : ''}}"
+              data-id="{{court.id}}"
+              bind:tap="choosePitch"
+            >{{court.shortName}}</button>
+          </view>
+        </view>
+      </view>
+    </view>
+
     <view wx:if="{{selectedPitch}}" class="pitch-hero-card">
       <text class="pitch-hero-card__eyebrow">{{selectedDate}} · {{selectedPitch.feature}}</text>
       <view class="pitch-hero-card__title">{{selectedPitch.name}}</view>

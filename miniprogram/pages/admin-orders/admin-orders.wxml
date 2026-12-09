@@ -32,6 +32,7 @@
         <text class="admin-row__title">{{item.pitchName}} · {{item.amountText}}</text>
         <text class="admin-row__sub">{{item.customer.name}} · {{item.customer.phone}} · {{item.dateText}} {{item.startTime}}—{{item.endTime}}</text>
         <text class="admin-row__sub">{{item.teamText}} · {{item.noteText}}</text>
+        <text wx:if="{{item.beverages.length}}" class="admin-row__sub">饮品：{{item.beverages.length}} 项，合计 {{item.beverageAmountText}}</text>
       </view>
     </view>
     <view class="row" style="justify-content:flex-end;gap:10rpx">

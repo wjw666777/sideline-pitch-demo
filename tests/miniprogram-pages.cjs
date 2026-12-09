@@ -20,6 +20,7 @@ const pages = [
   "/pages/admin-orders/admin-orders",
   "/pages/admin-schedule/admin-schedule",
   "/pages/admin-pitches/admin-pitches",
+  "/pages/admin-beverages/admin-beverages",
   "/pages/admin-venue/admin-venue",
   "/pages/admin-users/admin-users",
   "/pages/admin-settings/admin-settings",

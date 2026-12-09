@@ -60,6 +60,11 @@ async function main() {
   const refundDate = dates[3].date;
   const refundChoice = await findAvailable(refundDate, userA, 2);
   assert.ok(refundChoice, "Expected two continuous available slots");
+  const beverages = await api("/api/public/beverages", { openid: userA });
+  assert.equal(beverages.length, 3);
+  const water = beverages.find((item) => item.name === "矿泉水");
+  assert.ok(water);
+  const waterStockBefore = water.stock;
 
   const order = await api("/api/orders", {
     method: "POST",
@@ -72,9 +77,18 @@ async function main() {
       customerPhone: "13800138000",
       teamName: "云托管测试队",
       note: "integration smoke",
+      beverages: [{ beverageId: water.id, unit: "bottle", quantity: 2 }],
     },
   });
   assert.equal(order.status, "pending");
+  assert.equal(order.beverages.length, 1);
+  assert.equal(order.beverages[0].bottleCount, 2);
+  assert.equal(
+    (await api("/api/public/beverages", { openid: userA })).find(
+      (item) => item.id === water.id
+    ).stock,
+    waterStockBefore - 2
+  );
 
   const heldSlots = await api(
     `/api/public/slots?date=${refundDate}&pitchId=${refundChoice.pitch.id}`,
@@ -122,6 +136,29 @@ async function main() {
   assert.equal(typeof dashboard.occupancy, "number");
   const users = await api("/api/admin/users", { token: adminSession.token });
   assert.ok(users.some((user) => user.nickname));
+  const adminBeverages = await api("/api/admin/beverages", { token: adminSession.token });
+  const tea = adminBeverages.find((item) => item.name === "冰红茶");
+  const pinLimitResponse = await raw(`/api/admin/beverages/${tea.id}/toggle-pin`, {
+    method: "POST",
+    token: adminSession.token,
+    body: {},
+  });
+  assert.equal(pinLimitResponse.status, 409);
+  await api("/api/admin/settings", {
+    method: "PATCH",
+    token: adminSession.token,
+    body: { ...(await api("/api/admin/settings", { token: adminSession.token })), maxPinnedBeverages: 4 },
+  });
+  await api(`/api/admin/beverages/${tea.id}/toggle-pin`, {
+    method: "POST",
+    token: adminSession.token,
+    body: {},
+  });
+  await api("/api/admin/settings", {
+    method: "PATCH",
+    token: adminSession.token,
+    body: { ...(await api("/api/admin/settings", { token: adminSession.token })), maxPinnedBeverages: 3 },
+  });
 
   const refunded = await api(`/api/admin/refunds/${order.id}/approve`, {
     method: "POST",
@@ -129,6 +166,13 @@ async function main() {
     body: {},
   });
   assert.equal(refunded.status, "refunded");
+  assert.equal(refunded.beverages[0].bottleCount, 2);
+  assert.equal(
+    (await api("/api/admin/beverages", { token: adminSession.token })).find(
+      (item) => item.id === water.id
+    ).stock,
+    waterStockBefore
+  );
 
   const releasedSlots = await api(
     `/api/public/slots?date=${refundDate}&pitchId=${refundChoice.pitch.id}`,

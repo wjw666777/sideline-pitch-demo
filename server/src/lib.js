@@ -111,6 +111,9 @@ function normalizeOrder(row) {
     startTime: row.start_time,
     endTime: row.end_time,
     durationHours: Number(row.duration_hours),
+    courtAmount: Number(row.court_amount ?? row.amount ?? 0),
+    beverageAmount: Number(row.beverage_amount || 0),
+    beverages: row._beverages || [],
     amount: Number(row.amount),
     status: row.status,
     customer: {

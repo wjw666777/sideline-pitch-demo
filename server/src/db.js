@@ -114,6 +114,23 @@ const schemaStatements = [
     area VARCHAR(40) NOT NULL,
     feature VARCHAR(80) NOT NULL,
     status ENUM('active','maintenance') NOT NULL DEFAULT 'active',
+    zone CHAR(1) NULL,
+    source_label VARCHAR(20) NULL,
+    orientation ENUM('vertical','horizontal') NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS beverages (
+    id VARCHAR(40) PRIMARY KEY,
+    name VARCHAR(60) NOT NULL,
+    category VARCHAR(40) NOT NULL,
+    mark VARCHAR(4) NOT NULL,
+    bottle_price DECIMAL(10,2) NOT NULL,
+    box_price DECIMAL(10,2) NOT NULL,
+    units_per_box INT NOT NULL DEFAULT 24,
+    stock INT NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    pinned TINYINT(1) NOT NULL DEFAULT 0,
     sort_order INT NOT NULL DEFAULT 0,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
@@ -148,6 +165,8 @@ const schemaStatements = [
     start_time CHAR(5) NOT NULL,
     end_time CHAR(5) NOT NULL,
     duration_hours TINYINT NOT NULL,
+    court_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+    beverage_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
     amount DECIMAL(10,2) NOT NULL,
     status ENUM('pending','paid','refunding','refunded','completed','cancelled') NOT NULL,
     customer_name VARCHAR(60) NOT NULL,
@@ -164,6 +183,20 @@ const schemaStatements = [
     INDEX idx_orders_date (booking_date, start_time),
     CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users(id),
     CONSTRAINT fk_orders_pitch FOREIGN KEY (pitch_id) REFERENCES pitches(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS order_beverages (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    order_id CHAR(36) NOT NULL,
+    beverage_id VARCHAR(40) NOT NULL,
+    beverage_name VARCHAR(60) NOT NULL,
+    unit ENUM('bottle','box') NOT NULL,
+    quantity INT NOT NULL,
+    unit_price DECIMAL(10,2) NOT NULL,
+    bottle_count INT NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    INDEX idx_order_beverages_order (order_id),
+    CONSTRAINT fk_order_beverages_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    CONSTRAINT fk_order_beverages_beverage FOREIGN KEY (beverage_id) REFERENCES beverages(id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS slot_inventory (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -242,25 +275,63 @@ async function seedData(connection = pool) {
       "灯光亮起，马上开球",
       "海口市琼山区滨江足球场",
       "0898-6680 1888",
-      "海口琼山滨江灯光球场，6 片场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。",
+      "海口琼山滨江灯光球场，11 片场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。",
       JSON.stringify(["FIFA认证草", "夜间灯光", "免费停车", "更衣淋浴"]),
     ]
   );
 
-  const pitches = [
-    ["A1", "A1 · 七人制", "A1", "7人制", "FIFA认证人造草", 420, 14, "60 × 40m", "边线灯光场", "active", 1],
-    ["A2", "A2 · 七人制", "A2", "7人制", "FIFA认证人造草", 420, 14, "60 × 40m", "近更衣区", "active", 2],
-    ["B1", "B1 · 五人制", "B1", "5人制", "高弹人造草", 280, 10, "40 × 20m", "围网场地", "active", 3],
-    ["B2", "B2 · 五人制", "B2", "5人制", "高弹人造草", 280, 10, "40 × 20m", "适合夜场", "active", 4],
-    ["C1", "C1 · 十一人制", "C1", "11人制", "双色人造草", 780, 22, "100 × 64m", "标准比赛场", "active", 5],
-    ["C2", "C2 · 十一人制", "C2", "11人制", "双色人造草", 780, 22, "100 × 64m", "本周维护", "maintenance", 6],
+  const pitchDefinitions = [
+    ["A1", "A", "1-1", "vertical"],
+    ["A2", "A", "1-2", "vertical"],
+    ["A3", "A", "1-3", "vertical"],
+    ["A4", "A", "1-4", "vertical"],
+    ["B1", "B", "2号场", "horizontal"],
+    ["B2", "B", "3号场", "horizontal"],
+    ["B3", "B", "4号场", "horizontal"],
+    ["C1", "C", "5-1", "horizontal"],
+    ["C2", "C", "5-2", "horizontal"],
+    ["C3", "C", "5-3", "horizontal"],
+    ["C4", "C", "5-4", "horizontal"],
   ];
+  const pitches = pitchDefinitions.map(([id, zone, sourceLabel, orientation], index) => [
+    id,
+    `${id} · 七人制`,
+    id,
+    "7人制",
+    "FIFA认证人造草",
+    420,
+    14,
+    "50m × 30m",
+    `${sourceLabel}${orientation === "vertical" ? "竖放" : "横放"}`,
+    "active",
+    zone,
+    sourceLabel,
+    orientation,
+    index + 1,
+  ]);
   for (const pitch of pitches) {
     await connection.query(
       `INSERT IGNORE INTO pitches
-        (id, name, short_name, type, surface, base_price, capacity, area, feature, status, sort_order)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, name, short_name, type, surface, base_price, capacity, area, feature, status,
+         zone, source_label, orientation, sort_order)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       pitch
+    );
+  }
+
+  const beverages = [
+    ["BEV-WATER", "矿泉水", "饮用水", "水", 3, 60, 24, 480, 1, 1, 1],
+    ["BEV-SPORT", "运动饮料", "功能饮料", "能", 6, 132, 24, 288, 1, 1, 2],
+    ["BEV-COLA", "可乐", "碳酸饮料", "乐", 4, 90, 24, 240, 1, 1, 3],
+    ["BEV-TEA", "冰红茶", "茶饮料", "茶", 4, 84, 24, 192, 1, 0, 4],
+  ];
+  for (const beverage of beverages) {
+    await connection.query(
+      `INSERT IGNORE INTO beverages
+        (id, name, category, mark, bottle_price, box_price, units_per_box, stock,
+         active, pinned, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      beverage
     );
   }
 
@@ -278,6 +349,7 @@ async function seedData(connection = pool) {
     refundHours: 12,
     autoCancelMinutes: 15,
     allowMultipleHours: true,
+    maxPinnedBeverages: 3,
     announcement: "雨天取消可全额退款，开赛前 12 小时可申请退款。",
     servicePhone: "0898-6680 1888",
   };
@@ -309,12 +381,96 @@ async function ensureInventory(days = 16, connection = pool) {
   }
 }
 
+async function ensureColumn(connection, table, column, definition) {
+  const [rows] = await connection.query(`SHOW COLUMNS FROM \`${table}\` LIKE ?`, [column]);
+  if (!rows.length) {
+    await connection.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+  }
+}
+
+async function migrateSchema(connection) {
+  await ensureColumn(connection, "pitches", "zone", "CHAR(1) NULL");
+  await ensureColumn(connection, "pitches", "source_label", "VARCHAR(20) NULL");
+  await ensureColumn(
+    connection,
+    "pitches",
+    "orientation",
+    "ENUM('vertical','horizontal') NULL"
+  );
+  await ensureColumn(
+    connection,
+    "orders",
+    "court_amount",
+    "DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER duration_hours"
+  );
+  await ensureColumn(
+    connection,
+    "orders",
+    "beverage_amount",
+    "DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER court_amount"
+  );
+}
+
+async function migrateBusinessDefaults(connection) {
+  const [markerRows] = await connection.query(
+    "SELECT setting_key FROM settings WHERE setting_key = 'migration_11_pitches_v1'"
+  );
+  if (!markerRows.length) {
+    const pitchDefinitions = [
+      ["A1", "A", "1-1", "vertical"],
+      ["A2", "A", "1-2", "vertical"],
+      ["A3", "A", "1-3", "vertical"],
+      ["A4", "A", "1-4", "vertical"],
+      ["B1", "B", "2号场", "horizontal"],
+      ["B2", "B", "3号场", "horizontal"],
+      ["B3", "B", "4号场", "horizontal"],
+      ["C1", "C", "5-1", "horizontal"],
+      ["C2", "C", "5-2", "horizontal"],
+      ["C3", "C", "5-3", "horizontal"],
+      ["C4", "C", "5-4", "horizontal"],
+    ];
+    for (const [index, [id, zone, sourceLabel, orientation]] of pitchDefinitions.entries()) {
+      const feature = `${sourceLabel}${orientation === "vertical" ? "竖放" : "横放"}`;
+      await connection.query(
+        `INSERT INTO pitches
+          (id, name, short_name, type, surface, base_price, capacity, area, feature,
+           status, zone, source_label, orientation, sort_order)
+         VALUES (?, ?, ?, '7人制', 'FIFA认证人造草', 420, 14, '50m × 30m', ?,
+           'active', ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           name = VALUES(name), type = VALUES(type), surface = VALUES(surface),
+           base_price = VALUES(base_price), capacity = VALUES(capacity), area = VALUES(area),
+           feature = VALUES(feature), status = VALUES(status), zone = VALUES(zone),
+           source_label = VALUES(source_label), orientation = VALUES(orientation),
+           sort_order = VALUES(sort_order)`,
+        [id, `${id} · 七人制`, id, feature, zone, sourceLabel, orientation, index + 1]
+      );
+    }
+    await connection.query(
+      "INSERT INTO settings (setting_key, value_json) VALUES ('migration_11_pitches_v1', JSON_OBJECT('applied', true))"
+    );
+  }
+
+  await connection.query(
+    `UPDATE settings
+     SET value_json = JSON_SET(value_json, '$.maxPinnedBeverages', 3)
+     WHERE setting_key = 'booking_rules'
+       AND JSON_EXTRACT(value_json, '$.maxPinnedBeverages') IS NULL`
+  );
+  await connection.query(
+    `UPDATE venues SET description = ?
+     WHERE id = 1 AND description LIKE '%6 片场地%'`,
+    ["海口琼山滨江灯光球场，11 片场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。"]
+  );
+}
+
 async function initDatabase() {
   await withColdStartRetry(ensureDatabase);
   pool = mysql.createPool(dbConfig(true));
   for (const statement of schemaStatements) {
     await withColdStartRetry(() => pool.query(statement));
   }
+  await migrateSchema(pool);
   await pool.query("ALTER TABLE pitches MODIFY COLUMN type VARCHAR(20) NULL");
   await pool.query(
     `UPDATE venues
@@ -322,7 +478,7 @@ async function initDatabase() {
      WHERE id = 1 AND address = '杭州市滨江区江虹路 188 号'`,
     [
       "海口市琼山区滨江足球场",
-      "海口琼山滨江灯光球场，6 片场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。",
+      "海口琼山滨江灯光球场，11 片场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。",
       "0898-6680 1888",
     ]
   );
@@ -340,6 +496,7 @@ async function initDatabase() {
   try {
     await connection.beginTransaction();
     await seedData(connection);
+    await migrateBusinessDefaults(connection);
     await ensureInventory(16, connection);
     await connection.commit();
   } catch (error) {

@@ -32,6 +32,18 @@
       <view class="price-line price-line--total"><text>订单金额</text><text>{{order.amountText}}</text></view>
     </view>
 
+    <view wx:if="{{order.beverages.length}}" class="form-card">
+      <view class="form-card__title">饮品加购</view>
+      <view wx:for="{{order.beverages}}" wx:key="key" class="price-line">
+        <text>{{item.name}} · {{item.quantity}}{{item.unitLabel}}</text>
+        <text>{{item.amountText}}</text>
+      </view>
+      <view class="price-line price-line--total">
+        <text>饮品合计</text>
+        <text>{{order.beverageAmountText}}</text>
+      </view>
+    </view>
+
     <view class="row" style="gap:14rpx;margin-top:26rpx">
       <button wx:if="{{order.status === 'pending'}}" class="btn btn--secondary grow" bind:tap="cancel">取消订单</button>
       <button wx:if="{{order.status === 'pending'}}" class="btn btn--primary grow" bind:tap="pay">立即支付</button>
