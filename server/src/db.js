@@ -107,7 +107,7 @@ const schemaStatements = [
     id VARCHAR(20) PRIMARY KEY,
     name VARCHAR(80) NOT NULL,
     short_name VARCHAR(20) NOT NULL,
-    type VARCHAR(20) NOT NULL,
+    type VARCHAR(20) NULL,
     surface VARCHAR(80) NOT NULL,
     base_price DECIMAL(10,2) NOT NULL,
     capacity INT NOT NULL,
@@ -240,9 +240,9 @@ async function seedData(connection = pool) {
     [
       "边线·足球公园",
       "灯光亮起，马上开球",
-      "杭州市滨江区江虹路 188 号",
-      "0571-8800 1888",
-      "滨江城市球场，6 片灯光场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。",
+      "海口市琼山区滨江足球场",
+      "0898-6680 1888",
+      "海口琼山滨江灯光球场，6 片场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。",
       JSON.stringify(["FIFA认证草", "夜间灯光", "免费停车", "更衣淋浴"]),
     ]
   );
@@ -279,7 +279,7 @@ async function seedData(connection = pool) {
     autoCancelMinutes: 15,
     allowMultipleHours: true,
     announcement: "雨天取消可全额退款，开赛前 12 小时可申请退款。",
-    servicePhone: "0571-8800 1888",
+    servicePhone: "0898-6680 1888",
   };
   await connection.query(
     `INSERT IGNORE INTO settings (setting_key, value_json) VALUES ('booking_rules', ?)`,
@@ -315,6 +315,23 @@ async function initDatabase() {
   for (const statement of schemaStatements) {
     await withColdStartRetry(() => pool.query(statement));
   }
+  await pool.query("ALTER TABLE pitches MODIFY COLUMN type VARCHAR(20) NULL");
+  await pool.query(
+    `UPDATE venues
+     SET address = ?, description = ?, phone = ?
+     WHERE id = 1 AND address = '杭州市滨江区江虹路 188 号'`,
+    [
+      "海口市琼山区滨江足球场",
+      "海口琼山滨江灯光球场，6 片场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。",
+      "0898-6680 1888",
+    ]
+  );
+  await pool.query(
+    `UPDATE settings
+     SET value_json = JSON_SET(value_json, '$.servicePhone', '0898-6680 1888')
+     WHERE setting_key = 'booking_rules'
+       AND JSON_UNQUOTE(JSON_EXTRACT(value_json, '$.servicePhone')) = '0571-8800 1888'`
+  );
   await pool.query(
     `DELETE FROM order_slots
      WHERE order_id IN (SELECT id FROM orders WHERE status IN ('cancelled','refunded'))`

@@ -1,6 +1,6 @@
 (function () {
   const STORAGE_KEY = "sideline_pitch_demo_v1";
-  const VERSION = 1;
+  const VERSION = 2;
   const HOURS = [
     "08:00",
     "09:00",
@@ -116,9 +116,12 @@
       name: "边线·足球公园",
       shortName: "边线球场",
       slogan: "灯光亮起，马上开球",
-      address: "杭州市滨江区江虹路 188 号",
+      address: "海口市琼山区滨江足球场",
+      navigationAddress: "海南省海口市琼山区滨江路滨江足球馆",
+      latitude: 19.9805601,
+      longitude: 110.395066,
       distance: "距你 1.8km",
-      phone: "0571-8800 1888",
+      phone: "0898-6680 1888",
       openTime: "08:00",
       closeTime: "23:00",
       rating: 4.9,
@@ -128,7 +131,7 @@
       nightImage: "../assets/images/stadium.jpg",
       tags: ["FIFA认证草", "夜间灯光", "免费停车", "更衣淋浴"],
       description:
-        "滨江城市球场，6 片灯光场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。",
+        "海口琼山滨江灯光球场，6 片场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。",
     };
 
     const pitches = [
@@ -401,7 +404,7 @@
         refundHours: 12,
         autoCancelMinutes: 15,
         allowMultipleHours: true,
-        servicePhone: "0571-8800 1888",
+        servicePhone: "0898-6680 1888",
         announcement: "雨天取消可全额退款，开赛前 12 小时可申请退款。",
       },
     };

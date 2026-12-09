@@ -46,7 +46,7 @@
       <view class="menu__icon">电</view>
       <view class="menu__content">
         <view class="menu__text">联系场馆</view>
-        <view class="menu__extra">0571-8800 1888</view>
+        <view class="menu__extra">0898-6680 1888</view>
       </view>
       <text class="menu__arrow">›</text>
     </button>

@@ -17,6 +17,10 @@
       <text class="field__label">场地名称</text>
       <input class="input" value="{{item.name}}" data-index="{{index}}" data-field="name" bindinput="input" />
     </label>
+    <label class="field">
+      <text class="field__label">赛制（选填）</text>
+      <input class="input" value="{{item.type}}" maxlength="20" data-index="{{index}}" data-field="type" bindinput="input" placeholder="例如：7人制；暂时不填也可以" />
+    </label>
     <view class="field-row">
       <label class="field">
         <text class="field__label">基础价格</text>

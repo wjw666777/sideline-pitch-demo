@@ -44,6 +44,13 @@ async function expectText(page, text, options = {}) {
   await userPage.goto(`${baseUrl}/user/index.html`, { waitUntil: "networkidle" });
   await expectText(userPage, "边线·足球公园", { exact: true });
   await expectText(userPage, "查看空场", { exact: true });
+  await expectText(userPage, "海口市琼山区滨江足球场", { exact: true });
+  assert.equal(await userPage.getByText("按赛制找场", { exact: true }).count(), 0);
+  const mapPopupPromise = userPage.waitForEvent("popup");
+  await userPage.getByRole("button", { name: /海口市琼山区滨江足球场/ }).click();
+  const mapPopup = await mapPopupPromise;
+  assert.match(mapPopup.url(), /(uri\.amap\.com|ditu\.amap\.com)\/search/);
+  await mapPopup.close();
   await userPage.screenshot({
     path: path.join(screenshotDir, "02-user-home.png"),
     fullPage: true,
@@ -51,6 +58,7 @@ async function expectText(page, text, options = {}) {
 
   await userPage.getByRole("button", { name: "查看空场" }).click();
   await expectText(userPage, "可预约时段");
+  assert.equal(await userPage.locator(".filter-chip").count(), 0);
   const firstSlot = userPage.locator(".slot-button:not([disabled])").first();
   await firstSlot.click();
   const confirmButton = userPage.getByRole("button", { name: "去确认" });

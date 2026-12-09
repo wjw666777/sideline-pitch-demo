@@ -5,8 +5,6 @@ Page({
   data: {
     loading: true,
     dates: [],
-    types: ["全部", "5人制", "7人制", "11人制"],
-    activeType: "全部",
     selectedDate: "",
     pitches: [],
     selectedPitchId: "",
@@ -35,11 +33,9 @@ Page({
       const dateRows = await api.get("/public/dates", { days: 7 });
       const selection = util.selection();
       const selectedDate = selection.date || (dateRows[0] && dateRows[0].date);
-      const activeType = getApp().globalData.bookingType || "全部";
       this.setData({
         dates: dateRows.map((item) => ({ ...item, ...util.dateParts(item.date) })),
         selectedDate,
-        activeType,
       });
       await this.loadBooking();
     } catch (error) {
@@ -51,9 +47,7 @@ Page({
   async loadBooking() {
     this.setData({ loading: true });
     try {
-      const params = { date: this.data.selectedDate };
-      if (this.data.activeType !== "全部") params.type = this.data.activeType;
-      const pitches = await api.get("/public/pitches", params);
+      const pitches = await api.get("/public/pitches", { date: this.data.selectedDate });
       const selection = util.selection();
       const selected =
         pitches.find((item) => item.id === selection.pitchId) || pitches[0] || null;
@@ -93,17 +87,6 @@ Page({
       times: [],
     };
     this.setData({ selectedDate, selectedTimes: [], selectedTotal: 0 });
-    this.loadBooking();
-  },
-
-  chooseType(event) {
-    this.setData({
-      activeType: event.currentTarget.dataset.type,
-      selectedTimes: [],
-      selectedTotal: 0,
-    });
-    getApp().globalData.bookingType = event.currentTarget.dataset.type;
-    getApp().globalData.bookingSelection.pitchId = "";
     this.loadBooking();
   },
 
@@ -164,7 +147,7 @@ Page({
       date: this.data.selectedDate,
       pitchId: this.data.selectedPitch.id,
       pitchName: this.data.selectedPitch.name,
-      pitchType: this.data.selectedPitch.type,
+      pitchCapacity: this.data.selectedPitch.capacity,
       times,
       amount: this.data.selectedTotal,
     });

@@ -11,7 +11,11 @@
         <view class="hero__pill">今日开放 · {{venue.openTime}}—{{venue.closeTime}}</view>
         <view class="hero__title">{{venue.name}}\n今晚，踢一场。</view>
         <view class="hero__meta">
-          <text>{{venue.slogan}} · {{venue.address}}</text>
+          <view class="hero__location" bind:tap="openMap">
+            <text class="hero__pin">◎</text>
+            <text>{{venue.address}}</text>
+            <text class="hero__location-arrow">›</text>
+          </view>
           <text class="hero__rating">★ {{venue.rating}}</text>
         </view>
       </view>
@@ -47,29 +51,6 @@
     </view>
 
     <view class="container">
-      <view class="section">
-        <view class="section-head">
-          <view>
-            <view class="section-title">按赛制找场</view>
-            <view class="section-subtitle">从五人制热身到十一人制比赛</view>
-          </view>
-          <text class="link" bind:tap="openBooking">全部场地</text>
-        </view>
-        <view class="pitch-types">
-          <button
-            wx:for="{{types}}"
-            wx:key="type"
-            class="pitch-type"
-            data-type="{{item.type}}"
-            bind:tap="openType"
-          >
-            <text class="pitch-type__number">{{item.count}}<text style="font-size:22rpx">人</text></text>
-            <text class="pitch-type__label">{{item.label}}</text>
-            <text class="pitch-type__price">{{item.price ? '¥' + item.price + ' 起/小时' : '查看空场'}}</text>
-          </button>
-        </view>
-      </view>
-
       <view class="section">
         <view class="section-head">
           <view>

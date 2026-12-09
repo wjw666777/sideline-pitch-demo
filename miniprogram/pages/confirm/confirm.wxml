@@ -10,7 +10,7 @@
         <view class="ticket__meta">
           <view><text>开球时间</text><strong>{{draft.times[0]}}—{{endTime}}</strong></view>
           <view><text>预约时长</text><strong>{{draft.times.length}} 小时</strong></view>
-          <view><text>场地类型</text><strong>{{draft.pitchType}}</strong></view>
+          <view><text>建议人数</text><strong>{{draft.pitchCapacity || '-'}} 人</strong></view>
         </view>
       </view>
       <view class="ticket__rule"></view>

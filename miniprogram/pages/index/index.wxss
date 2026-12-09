@@ -1,3 +1,31 @@
 .hero__title {
   white-space: pre-line;
 }
+
+.hero__location {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8rpx;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 22rpx;
+}
+
+.hero__location text:nth-child(2) {
+  overflow: hidden;
+  text-decoration: underline;
+  text-decoration-color: rgba(215, 243, 107, 0.5);
+  text-underline-offset: 5rpx;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hero__pin {
+  flex: 0 0 auto;
+  color: #d7f36b;
+}
+
+.hero__location-arrow {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.5);
+}

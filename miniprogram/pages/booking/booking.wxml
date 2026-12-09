@@ -16,18 +16,6 @@
       </view>
     </scroll-view>
 
-    <scroll-view class="filter-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-      <view class="filter-row">
-        <view
-          wx:for="{{types}}"
-          wx:key="*this"
-          class="filter-chip {{activeType === item ? 'is-active' : ''}}"
-          data-type="{{item}}"
-          bind:tap="chooseType"
-        >{{item}}</view>
-      </view>
-    </scroll-view>
-
     <view class="pitch-grid">
       <button
         wx:for="{{pitches}}"
@@ -37,7 +25,7 @@
         bind:tap="choosePitch"
       >
         <text class="pitch-choice__name">{{item.shortName}}</text>
-        <text class="pitch-choice__meta">{{item.type}} · {{item.area}}</text>
+        <text class="pitch-choice__meta">{{item.area}}</text>
         <text class="pitch-choice__available">{{item.availableCount}}个空场</text>
       </button>
     </view>

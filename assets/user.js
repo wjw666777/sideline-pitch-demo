@@ -263,21 +263,16 @@
     const dates = dateChoices(state, 7);
     if (!dates.some((item) => item.key === homeDate)) homeDate = dates[0].key;
     const selectedDate = dates.find((item) => item.key === homeDate) || dates[0];
-    const activePitches = state.pitches.filter((pitch) => pitch.status === "active");
-    const priceByType = ["5人制", "7人制", "11人制"].map((type) => ({
-      type,
-      price: Math.min(
-        ...activePitches.filter((pitch) => pitch.type === type).map((pitch) => pitch.basePrice)
-      ),
-    }));
-
     screen.innerHTML = `
       <section class="home-hero">
         <div class="hero-content">
           <span class="open-pill">今日开放 · ${escapeHTML(state.venue.openTime)}—${escapeHTML(state.venue.closeTime)}</span>
           <h1 class="hero-title">${escapeHTML(state.venue.name)}<br />今晚，踢一场。</h1>
           <div class="hero-subline">
-            <p>${escapeHTML(state.venue.slogan)} · ${escapeHTML(state.venue.address)}</p>
+            <button class="hero-location" type="button" data-action="open-map">
+              ${icon("mapPin")}
+              <span>${escapeHTML(state.venue.address)}</span>
+            </button>
             <span class="hero-rating">${icon("star")} ${state.venue.rating}</span>
           </div>
         </div>
@@ -313,28 +308,6 @@
       </div>
 
       <div class="screen-content">
-        <section class="section">
-          <div class="section-heading">
-            <div>
-              <h2>按赛制找场</h2>
-              <p>从五人制热身到十一人制比赛</p>
-            </div>
-            <button type="button" data-action="book-date" data-date="${homeDate}">全部场地</button>
-          </div>
-          <div class="pitch-type-list">
-            ${priceByType
-              .map(
-                (item) => `
-                  <button class="pitch-type-card" type="button" data-action="book-type" data-date="${homeDate}" data-type="${item.type}">
-                    <strong>${item.type.replace("人制", "")}<small>人</small></strong>
-                    <span>${item.type}灯光场</span>
-                    <small>${PitchStore.money(item.price)} 起/小时</small>
-                  </button>`
-              )
-              .join("")}
-          </div>
-        </section>
-
         <section class="section">
           <div class="section-heading">
             <div>
@@ -401,11 +374,7 @@
     }
     bookingSelection.date = date;
 
-    const filter = route.params.get("type") || "全部";
-    const activePitches = state.pitches.filter(
-      (pitch) =>
-        pitch.status === "active" && (filter === "全部" || pitch.type === filter)
-    );
+    const activePitches = state.pitches.filter((pitch) => pitch.status === "active");
     let pitch =
       activePitches.find((item) => item.id === bookingSelection.pitchId) ||
       activePitches.find((item) => item.id === route.params.get("pitch")) ||
@@ -431,21 +400,10 @@
           ${dates
             .map(
               (item) => `
-                <button class="booking-date ${item.key === date ? "is-active" : ""}" type="button" data-action="booking-date" data-date="${item.key}" data-type="${escapeHTML(filter)}" aria-pressed="${item.key === date}">
+                <button class="booking-date ${item.key === date ? "is-active" : ""}" type="button" data-action="booking-date" data-date="${item.key}" aria-pressed="${item.key === date}">
                   <span>${PitchStore.relativeDate(item.key)}</span>
                   <strong>${item.day}</strong>
                   <small>${item.month}</small>
-                </button>`
-            )
-            .join("")}
-        </div>
-
-        <div class="filter-row" aria-label="按赛制筛选">
-          ${["全部", "5人制", "7人制", "11人制"]
-            .map(
-              (type) => `
-                <button class="filter-chip ${type === filter ? "is-active" : ""}" type="button" data-action="booking-filter" data-date="${date}" data-type="${type}">
-                  ${type}
                 </button>`
             )
             .join("")}
@@ -458,9 +416,9 @@
                 ([, slot]) => slot.status === "available"
               ).length;
               return `
-                <button class="pitch-choice ${item.id === pitch.id ? "is-active" : ""}" type="button" data-action="booking-pitch" data-pitch="${item.id}" data-date="${date}" data-type="${escapeHTML(filter)}">
+                <button class="pitch-choice ${item.id === pitch.id ? "is-active" : ""}" type="button" data-action="booking-pitch" data-pitch="${item.id}" data-date="${date}">
                   <strong>${item.shortName}</strong>
-                  <span>${item.type} · ${item.area}</span>
+                  <span>${item.area}</span>
                   <small>${availability} 个空场</small>
                 </button>`;
             })
@@ -535,6 +493,7 @@
       pitchId,
       pitchName: pitch.name,
       pitchShortName: pitch.shortName,
+      pitchCapacity: pitch.capacity,
       times: [...times].sort(),
       amount,
       savedAt: new Date().toISOString(),
@@ -580,7 +539,7 @@
             <div class="ticket-card__meta">
               <div><span>开球时间</span><strong>${times[0]}—${PitchStore.endTimeFor(times[0], times.length)}</strong></div>
               <div><span>预约时长</span><strong>${times.length} 小时</strong></div>
-              <div><span>场地类型</span><strong>${escapeHTML(state.pitches.find((item) => item.id === draft.pitchId)?.type || "")}</strong></div>
+              <div><span>建议人数</span><strong>${draft.pitchCapacity || "-"} 人</strong></div>
             </div>
           </div>
           <div class="ticket-card__perforation"></div>
@@ -1285,9 +1244,8 @@
       render();
       return;
     }
-    if (action === "book-date" || action === "book-type" || action === "book-evening") {
+    if (action === "book-date" || action === "book-evening") {
       const params = { date: target.dataset.date || homeDate };
-      if (target.dataset.type) params.type = target.dataset.type;
       if (action === "book-evening") {
         params.pitch = "A1";
         toast("已为你定位到夜场时段");
@@ -1297,12 +1255,7 @@
     }
     if (action === "booking-date") {
       bookingSelection = { date: target.dataset.date, pitchId: "", times: [] };
-      navigate("booking", { date: target.dataset.date, type: target.dataset.type || "全部" });
-      return;
-    }
-    if (action === "booking-filter") {
-      bookingSelection.times = [];
-      navigate("booking", { date: target.dataset.date, type: target.dataset.type });
+      navigate("booking", { date: target.dataset.date });
       return;
     }
     if (action === "booking-pitch") {
@@ -1311,8 +1264,21 @@
       navigate("booking", {
         date: target.dataset.date,
         pitch: target.dataset.pitch,
-        type: target.dataset.type,
       });
+      return;
+    }
+    if (action === "open-map") {
+      const state = PitchStore.load();
+      const keyword = encodeURIComponent(
+        state.venue.navigationAddress || state.venue.address || "海口市琼山区滨江足球场"
+      );
+      window.open(
+        `https://uri.amap.com/search?keyword=${keyword}&city=${encodeURIComponent(
+          "海口"
+        )}&src=sideline-demo&coordinate=gaode&callnative=1`,
+        "_blank",
+        "noopener,noreferrer"
+      );
       return;
     }
     if (action === "select-slot") {

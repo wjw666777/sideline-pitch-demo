@@ -37,7 +37,7 @@ Page({
   contact() {
     wx.showModal({
       title: "联系边线足球公园",
-      content: "0571-8800 1888\n杭州市滨江区江虹路 188 号",
+      content: "0898-6680 1888\n海南省海口市琼山区滨江路滨江足球馆",
       showCancel: false,
     });
   },

@@ -888,7 +888,7 @@
           <form id="pitch-form" data-pitch-id="${pitch.id}">
             <div class="venue-form-grid">
               <label class="form-field"><span>场地名称</span><input name="name" value="${escapeHTML(pitch.name)}" required /></label>
-              <label class="form-field"><span>场地类型</span><select name="type"><option ${pitch.type === "5人制" ? "selected" : ""}>5人制</option><option ${pitch.type === "7人制" ? "selected" : ""}>7人制</option><option ${pitch.type === "11人制" ? "selected" : ""}>11人制</option></select></label>
+              <label class="form-field"><span>赛制（选填）</span><select name="type"><option value="" ${!pitch.type ? "selected" : ""}>未设置</option><option ${pitch.type === "5人制" ? "selected" : ""}>5人制</option><option ${pitch.type === "7人制" ? "selected" : ""}>7人制</option><option ${pitch.type === "11人制" ? "selected" : ""}>11人制</option></select></label>
               <label class="form-field"><span>基础价格（元/小时）</span><input name="basePrice" type="number" min="0" step="10" value="${pitch.basePrice}" required /></label>
               <label class="form-field"><span>建议人数</span><input name="capacity" type="number" min="2" max="30" value="${pitch.capacity}" required /></label>
               <label class="form-field"><span>场地尺寸</span><input name="area" value="${escapeHTML(pitch.area)}" required /></label>

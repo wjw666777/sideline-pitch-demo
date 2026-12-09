@@ -6,4 +6,7 @@ module.exports = {
   localBaseUrl: "http://127.0.0.1:3100",
   debugOpenid: "wx-debug-user-001",
   paymentMode: "mock",
+  venueLatitude: 19.9805601,
+  venueLongitude: 110.395066,
+  venueNavigationAddress: "海南省海口市琼山区滨江路滨江足球馆",
 };

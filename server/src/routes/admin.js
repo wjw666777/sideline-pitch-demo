@@ -445,7 +445,12 @@ router.patch(
     const basePrice = Number(req.body.basePrice);
     const capacity = Number(req.body.capacity);
     const status = String(req.body.status || "");
-    if (!name || !["5人制", "7人制", "11人制"].includes(type) || !surface || !area) {
+    if (
+      !name ||
+      (type && !["5人制", "7人制", "11人制"].includes(type)) ||
+      !surface ||
+      !area
+    ) {
       throw new ApiError(400, "VALIDATION_ERROR", "场地信息不完整");
     }
     if (!Number.isFinite(basePrice) || basePrice < 0 || !Number.isFinite(capacity) || capacity < 2) {
@@ -458,7 +463,7 @@ router.patch(
     const [result] = await pool.query(
       `UPDATE pitches SET name = ?, type = ?, surface = ?, base_price = ?,
         capacity = ?, area = ?, feature = ?, status = ? WHERE id = ?`,
-      [name, type, surface, basePrice, capacity, area, feature, status, req.params.id]
+      [name, type || null, surface, basePrice, capacity, area, feature, status, req.params.id]
     );
     if (!result.affectedRows) throw new ApiError(404, "PITCH_NOT_FOUND", "场地不存在");
     await pool.query(
