@@ -503,7 +503,7 @@ image {
   display: grid;
   width: 100%;
   min-width: 0;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 13rpx;
 }
 
@@ -616,7 +616,7 @@ image {
   display: grid;
   width: 100%;
   min-width: 0;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14rpx;
   margin-top: 20rpx;
 }
@@ -625,14 +625,21 @@ image {
   display: flex;
   width: 100%;
   min-width: 0;
+  overflow: hidden;
   min-height: 104rpx;
   align-items: center;
   justify-content: space-between;
   border: 1rpx solid rgba(16, 38, 29, 0.1);
   border-radius: 22rpx;
   padding: 18rpx 22rpx;
+  gap: 8rpx;
   background: #fffef9;
   text-align: left;
+}
+
+.slot > view {
+  min-width: 0;
+  flex: 1;
 }
 
 .slot__time {
@@ -650,6 +657,7 @@ image {
 }
 
 .slot__price {
+  flex: 0 0 auto;
   font-family: "DIN Alternate", sans-serif;
   font-size: 21rpx;
   font-weight: 700;
