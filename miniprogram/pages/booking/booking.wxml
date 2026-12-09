@@ -25,7 +25,7 @@
         bind:tap="choosePitch"
       >
         <text class="pitch-choice__name">{{item.shortName}}</text>
-        <text class="pitch-choice__meta">{{item.feature}}</text>
+        <text class="pitch-choice__meta">{{item.area}}</text>
         <text class="pitch-choice__available">{{item.availableCount}}个空场</text>
       </button>
     </view>
@@ -36,7 +36,7 @@
           <view class="section-title" style="font-size:30rpx">球场分布</view>
           <view class="section-subtitle">点击球场可快速切换</view>
         </view>
-        <text class="caption">当前 {{selectedPitchId}} · {{selectedPitchOrientationText}}</text>
+        <text class="court-map-current">当前 {{selectedPitchId}} · {{selectedPitchOrientationText}}</text>
       </view>
       <view class="court-map">
         <view
@@ -56,7 +56,7 @@
               hover-stay-time="80"
               data-id="{{court.id}}"
               bind:tap="choosePitch"
-            >{{court.shortName}}</view>
+            ><text class="court-map__court-label">{{court.shortName}}</text></view>
           </view>
         </view>
       </view>

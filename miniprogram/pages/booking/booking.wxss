@@ -7,6 +7,16 @@
   background: #eeebe1;
 }
 
+.court-map-current {
+  flex: 0 0 auto;
+  border-radius: 999rpx;
+  padding: 8rpx 13rpx;
+  color: #286c50;
+  background: rgba(14, 70, 52, 0.08);
+  font-size: 17rpx;
+  font-weight: 650;
+}
+
 .court-map {
   display: grid;
   width: 100%;
@@ -56,6 +66,7 @@
 }
 
 .court-map__court {
+  position: relative;
   display: flex;
   width: 100%;
   max-width: 100%;
@@ -73,6 +84,26 @@
   font-size: 18rpx;
   font-weight: 700;
   line-height: 1;
+}
+
+.court-map__court::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 7rpx;
+  left: 7rpx;
+  height: 1rpx;
+  background: rgba(16, 38, 29, 0.15);
+  z-index: 0;
+}
+
+.court-map__court.is-selected::after {
+  background: rgba(16, 38, 29, 0.22);
+}
+
+.court-map__court-label {
+  position: relative;
+  z-index: 1;
 }
 
 .court-map__court--vertical {
