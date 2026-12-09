@@ -104,6 +104,20 @@ async function main() {
   });
   assert.ok(adminSession.token);
 
+  const adminPitches = await api("/api/admin/pitches", { token: adminSession.token });
+  const editablePitch = adminPitches[0];
+  const optionalTypeSaved = await api(`/api/admin/pitches/${editablePitch.id}`, {
+    method: "PATCH",
+    token: adminSession.token,
+    body: { ...editablePitch, type: "" },
+  });
+  assert.equal(optionalTypeSaved.type, null);
+  await api(`/api/admin/pitches/${editablePitch.id}`, {
+    method: "PATCH",
+    token: adminSession.token,
+    body: editablePitch,
+  });
+
   const dashboard = await api("/api/admin/dashboard", { token: adminSession.token });
   assert.equal(typeof dashboard.occupancy, "number");
   const users = await api("/api/admin/users", { token: adminSession.token });
