@@ -14,6 +14,7 @@
           <view class="hero__location" bind:tap="openMap">
             <text class="hero__pin">◎</text>
             <text>{{venue.address}}</text>
+            <text class="hero__location-cta">导航</text>
             <text class="hero__location-arrow">›</text>
           </view>
           <text class="hero__rating">★ {{venue.rating}}</text>

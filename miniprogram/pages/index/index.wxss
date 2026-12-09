@@ -29,3 +29,10 @@
   flex: 0 0 auto;
   color: rgba(255, 255, 255, 0.5);
 }
+
+.hero__location-cta {
+  flex: 0 0 auto;
+  color: #d7f36b;
+  font-size: 19rpx;
+  font-weight: 650;
+}

@@ -271,7 +271,8 @@
           <div class="hero-subline">
             <button class="hero-location" type="button" data-action="open-map">
               ${icon("mapPin")}
-              <span>${escapeHTML(state.venue.address)}</span>
+              <span class="hero-location__text">${escapeHTML(state.venue.address)}</span>
+              <span class="hero-location__cta">导航</span>
             </button>
             <span class="hero-rating">${icon("star")} ${state.venue.rating}</span>
           </div>

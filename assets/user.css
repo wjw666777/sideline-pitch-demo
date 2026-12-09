@@ -514,13 +514,20 @@ svg {
   color: var(--lime);
 }
 
-.hero-location span {
+.hero-location__text {
   overflow: hidden;
   text-decoration: underline;
   text-decoration-color: rgba(215, 243, 107, 0.55);
   text-underline-offset: 4px;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.hero-location__cta {
+  flex: 0 0 auto;
+  color: var(--lime);
+  font-size: 10px;
+  font-weight: 650;
 }
 
 .hero-rating {
