@@ -8,6 +8,7 @@
     orders: { label: "订单管理", crumb: "场馆运营 / 订单管理" },
     schedule: { label: "排期管理", crumb: "场馆运营 / 场地排期" },
     pitches: { label: "场地管理", crumb: "场馆运营 / 场地配置" },
+    beverages: { label: "饮品管理", crumb: "场馆运营 / 饮品加购" },
     venue: { label: "场馆信息", crumb: "场馆运营 / 场馆资料" },
     users: { label: "用户管理", crumb: "场馆运营 / 球友列表" },
     settings: { label: "预约设置", crumb: "场馆运营 / 规则设置" },
@@ -59,6 +60,8 @@
     bolt: '<path d="m13 2-8 12h7l-1 8 8-12h-7l1-8Z"/>',
     ticket:
       '<path d="M4 5h16v4a3 3 0 0 0 0 6v4H4v-4a3 3 0 0 0 0-6V5Z"/><path d="M14 5v14" stroke-dasharray="2 3"/>',
+    drink:
+      '<path d="M6 8h12l-1.2 12.2a2 2 0 0 1-2 1.8H9.2a2 2 0 0 1-2-1.8L6 8Z"/><path d="M5 4h14v4H5zM9 12h6"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     shield:
       '<path d="M12 3 5 6v5c0 4.6 2.8 8.3 7 10 4.2-1.7 7-5.4 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
@@ -164,6 +167,7 @@
       ["orders", "订单管理", "receipt", refunding],
       ["schedule", "排期管理", "calendar"],
       ["pitches", "场地管理", "pitch"],
+      ["beverages", "饮品管理", "drink"],
       ["venue", "场馆信息", "venue"],
       ["users", "用户管理", "users"],
       ["settings", "预约设置", "settings"],
@@ -646,6 +650,60 @@
       </div>`;
   }
 
+  function renderBeverages(state) {
+    const beverages = [...(state.beverages || [])].sort(
+      (left, right) => Number(right.pinned) - Number(left.pinned)
+    );
+    const activeCount = beverages.filter((beverage) => beverage.active).length;
+    const totalStock = beverages.reduce((sum, beverage) => sum + Number(beverage.stock || 0), 0);
+    const pinnedCount = beverages.filter(
+      (beverage) => beverage.active && beverage.pinned
+    ).length;
+    const pinLimit = Math.max(Number(state.settings?.maxPinnedBeverages || 3), 1);
+    return `
+      <div class="page">
+        ${pageHead(
+          "加购商品",
+          "饮品管理",
+          "管理员可新增饮品、设置瓶装和箱装价格、维护库存并控制上下架。",
+          `<button class="primary-button" type="button" data-admin-action="add-beverage">${icon("plus")} 新增饮品</button>`
+        )}
+        <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:13px">
+          <article class="kpi-card"><div class="kpi-label"><span>饮品 SKU</span><span>全部</span></div><strong class="kpi-value">${beverages.length}<small>种</small></strong><div class="kpi-foot"><span>${activeCount} 种正在售卖</span></div></article>
+          <article class="kpi-card"><div class="kpi-label"><span>当前库存</span><span>按瓶统计</span></div><strong class="kpi-value">${totalStock}<small>瓶</small></strong><div class="kpi-foot"><span>下单后自动扣减</span></div></article>
+          <article class="kpi-card"><div class="kpi-label"><span>置顶饮品</span><span>用户端展示</span></div><strong class="kpi-value">${pinnedCount}<small>/ ${pinLimit} 种</small></strong><div class="kpi-foot"><span>可在预约设置调整上限</span></div></article>
+        </div>
+        <section class="table-panel">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>饮品</th><th>分类</th><th>瓶装价</th><th>箱装价</th><th>当前库存</th><th>状态</th><th>操作</th></tr></thead>
+              <tbody>
+                ${
+                  beverages.length
+                    ? beverages
+                        .map(
+                          (beverage) => `
+                            <tr>
+                              <td><div class="customer-cell"><span class="table-avatar" style="background:#e8efcf">${escapeHTML(beverage.mark)}</span><div><strong>${escapeHTML(beverage.name)}${beverage.pinned ? ' <span class="status-badge" data-status="paid" style="margin-left:6px">置顶</span>' : ""}</strong><span>${escapeHTML(beverage.id)}</span></div></div></td>
+                              <td>${escapeHTML(beverage.category)}</td>
+                              <td><span class="table-primary">${PitchStore.money(beverage.bottlePrice)}</span><div class="table-muted">每瓶</div></td>
+                              <td><span class="table-primary">${PitchStore.money(beverage.boxPrice)}</span><div class="table-muted">每箱 ${beverage.unitsPerBox} 瓶</div></td>
+                              <td><span class="table-primary">${beverage.stock} 瓶</span><div class="table-muted">${beverage.stock < 48 ? "库存偏低" : "库存充足"}</div></td>
+                              <td><span class="status-badge" data-status="${beverage.active ? "paid" : "cancelled"}">${beverage.active ? "售卖中" : "已下架"}</span></td>
+                              <td><div class="row-actions"><button type="button" data-admin-action="toggle-beverage-pin" data-beverage="${beverage.id}">${beverage.pinned ? "取消置顶" : "置顶"}</button><button type="button" data-admin-action="toggle-beverage" data-beverage="${beverage.id}">${beverage.active ? "下架" : "上架"}</button><button class="emphasis" type="button" data-admin-action="edit-beverage" data-beverage="${beverage.id}">编辑</button></div></td>
+                            </tr>`
+                        )
+                        .join("")
+                    : `<tr><td colspan="7"><div class="empty-table">暂未添加饮品</div></td></tr>`
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span>共 ${beverages.length} 种饮品</span><span>取消/退款订单会自动回补库存</span></div>
+        </section>
+      </div>`;
+  }
+
   function renderVenue(state) {
     return `
       <div class="page">
@@ -770,6 +828,7 @@
               <label class="form-field"><span>最长预约时长（小时）</span><input name="maxDuration" type="number" min="1" max="6" value="${state.settings.maxDuration}" required /></label>
               <label class="form-field"><span>开赛前可退款（小时）</span><input name="refundHours" type="number" min="0" max="72" value="${state.settings.refundHours}" required /></label>
               <label class="form-field"><span>待支付保留（分钟）</span><input name="autoCancelMinutes" type="number" min="5" max="60" value="${state.settings.autoCancelMinutes}" required /></label>
+              <label class="form-field"><span>用户端置顶饮品上限</span><input name="maxPinnedBeverages" type="number" min="1" max="10" value="${state.settings.maxPinnedBeverages || 3}" required /></label>
               <label class="form-field full"><span>预约须知</span><textarea name="announcement" required>${escapeHTML(state.settings.announcement)}</textarea></label>
               <label class="form-field full"><span>客服电话</span><input name="servicePhone" value="${escapeHTML(state.settings.servicePhone)}" required /></label>
               <div class="full switch-line">
@@ -806,6 +865,7 @@
       orders: renderOrders,
       schedule: renderSchedule,
       pitches: renderPitches,
+      beverages: renderBeverages,
       venue: renderVenue,
       users: renderUsers,
       settings: renderSettings,
@@ -901,6 +961,43 @@
       </div>`;
   }
 
+  function openBeverageModal(beverageId = "") {
+    const state = PitchStore.load();
+    const beverage = beverageId
+      ? (state.beverages || []).find((item) => item.id === beverageId)
+      : null;
+    const value = beverage || {
+      name: "",
+      category: "",
+      mark: "",
+      bottlePrice: 3,
+      boxPrice: 60,
+      unitsPerBox: 24,
+      stock: 0,
+    };
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" data-admin-close="true">
+        <section class="modal-panel" role="dialog" aria-modal="true">
+          <div class="modal-panel__head">
+            <div><h2>${beverage ? "编辑饮品" : "新增饮品"}</h2><p>同时设置按瓶和按箱购买价格。</p></div>
+            <button class="icon-button" type="button" data-admin-action="close-modal" aria-label="关闭">${icon("x")}</button>
+          </div>
+          <form id="beverage-form" data-beverage-id="${beverageId}">
+            <div class="venue-form-grid">
+              <label class="form-field"><span>饮品名称</span><input name="name" value="${escapeHTML(value.name)}" maxlength="40" required /></label>
+              <label class="form-field"><span>饮品分类</span><input name="category" value="${escapeHTML(value.category)}" maxlength="30" placeholder="例如：功能饮料" required /></label>
+              <label class="form-field"><span>图标文字</span><input name="mark" value="${escapeHTML(value.mark)}" maxlength="1" placeholder="例如：水" /></label>
+              <label class="form-field"><span>当前库存（瓶）</span><input name="stock" type="number" min="0" step="1" value="${value.stock}" required /></label>
+              <label class="form-field"><span>按瓶售价（元）</span><input name="bottlePrice" type="number" min="0" step="0.5" value="${value.bottlePrice}" required /></label>
+              <label class="form-field"><span>按箱售价（元）</span><input name="boxPrice" type="number" min="0" step="1" value="${value.boxPrice}" required /></label>
+              <label class="form-field full"><span>每箱瓶数</span><input name="unitsPerBox" type="number" min="1" step="1" value="${value.unitsPerBox}" required /></label>
+            </div>
+            <div class="modal-actions"><button class="secondary-button" type="button" data-admin-action="close-modal">取消</button><button class="primary-button" type="submit">保存饮品</button></div>
+          </form>
+        </section>
+      </div>`;
+  }
+
   function orderDrawerActions(order) {
     if (order.status === "pending") {
       return `<button class="secondary-button" type="button" data-admin-action="cancel-order" data-order="${order.id}">取消订单</button>
@@ -954,6 +1051,20 @@
               <div class="detail-list__row"><span>预约时段</span><strong>${order.times.join(" / ")}</strong></div>
               <div class="detail-list__row"><span>用户留言</span><strong>${escapeHTML(order.note || "无")}</strong></div>
             </section>
+            ${
+              order.beverages?.length
+                ? `<section class="detail-list">
+                    <h3>饮品加购</h3>
+                    ${order.beverages
+                      .map(
+                        (line) =>
+                          `<div class="detail-list__row"><span>${escapeHTML(line.name)} · ${line.quantity}${escapeHTML(line.unitLabel)}</span><strong>${PitchStore.money(line.amount)}</strong></div>`
+                      )
+                      .join("")}
+                    <div class="detail-list__row"><span>饮品合计</span><strong>${PitchStore.money(order.beverageAmount)}</strong></div>
+                  </section>`
+                : ""
+            }
             <div class="drawer-actions">${orderDrawerActions(order)}</div>
           </div>
         </aside>
@@ -1014,8 +1125,9 @@
     const nav = event.target.closest("[data-admin-nav]");
     if (nav) {
       closeModal();
-      location.hash = nav.dataset.adminNav;
-      if (location.hash === `#${nav.dataset.adminNav}`) render();
+      const nextHash = `#${nav.dataset.adminNav}`;
+      if (location.hash === nextHash) render();
+      else location.hash = nav.dataset.adminNav;
       return;
     }
     const target = event.target.closest("[data-admin-action]");
@@ -1048,8 +1160,8 @@
     }
     if (action === "view-refunds") {
       orderStatus = "refunding";
-      location.hash = "orders";
       if (location.hash === "#orders") render();
+      else location.hash = "orders";
       return;
     }
     if (action === "schedule-date") {
@@ -1132,6 +1244,34 @@
       });
       toast(pitch.status === "active" ? "场地已设为维护" : "场地已恢复营业");
       render();
+      return;
+    }
+    if (action === "add-beverage") {
+      openBeverageModal();
+      return;
+    }
+    if (action === "edit-beverage") {
+      openBeverageModal(target.dataset.beverage);
+      return;
+    }
+    if (action === "toggle-beverage") {
+      try {
+        const beverage = PitchStore.toggleBeverage(target.dataset.beverage);
+        toast(beverage.active ? "饮品已上架" : "饮品已下架");
+        render();
+      } catch (error) {
+        toast(error.message, "error");
+      }
+      return;
+    }
+    if (action === "toggle-beverage-pin") {
+      try {
+        const beverage = PitchStore.toggleBeveragePin(target.dataset.beverage);
+        toast(beverage.pinned ? "饮品已置顶" : "已取消置顶");
+        render();
+      } catch (error) {
+        toast(error.message, "error");
+      }
       return;
     }
     if (action === "view-order") {
@@ -1288,6 +1428,29 @@
         toast(error.message, "error");
       }
     }
+    if (event.target.id === "beverage-form") {
+      event.preventDefault();
+      const data = new FormData(event.target);
+      const payload = {
+        name: String(data.get("name")),
+        category: String(data.get("category")),
+        mark: String(data.get("mark")),
+        bottlePrice: Number(data.get("bottlePrice")),
+        boxPrice: Number(data.get("boxPrice")),
+        unitsPerBox: Number(data.get("unitsPerBox")),
+        stock: Number(data.get("stock")),
+      };
+      try {
+        const beverageId = event.target.dataset.beverageId;
+        if (beverageId) PitchStore.updateBeverage(beverageId, payload);
+        else PitchStore.createBeverage(payload);
+        closeModal();
+        toast(beverageId ? "饮品信息已更新" : "饮品已新增");
+        render();
+      } catch (error) {
+        toast(error.message, "error");
+      }
+    }
     if (event.target.id === "venue-form") {
       event.preventDefault();
       const data = new FormData(event.target);
@@ -1312,6 +1475,7 @@
         maxDuration: Number(data.get("maxDuration")),
         refundHours: Number(data.get("refundHours")),
         autoCancelMinutes: Number(data.get("autoCancelMinutes")),
+        maxPinnedBeverages: Math.max(Number(data.get("maxPinnedBeverages") || 3), 1),
         announcement: String(data.get("announcement")),
         servicePhone: String(data.get("servicePhone")),
         allowMultipleHours: data.get("allowMultipleHours") === "on",

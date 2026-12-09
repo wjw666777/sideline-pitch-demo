@@ -51,6 +51,16 @@ async function expectText(page, text, options = {}) {
   const mapPopup = await mapPopupPromise;
   assert.match(mapPopup.url(), /(uri\.amap\.com|ditu\.amap\.com)\/search/);
   await mapPopup.close();
+  await userPage.mouse.move(190, 500);
+  await userPage.mouse.wheel(0, 520);
+  await userPage.waitForTimeout(180);
+  const scrollAfterWheel = await userPage.locator("#app-screen").evaluate((node) => node.scrollTop);
+  await userPage.waitForTimeout(300);
+  const stableScroll = await userPage.locator("#app-screen").evaluate((node) => node.scrollTop);
+  const windowScroll = await userPage.evaluate(() => window.scrollY);
+  assert.ok(scrollAfterWheel > 0);
+  assert.ok(Math.abs(stableScroll - scrollAfterWheel) <= 1);
+  assert.equal(windowScroll, 0);
   await userPage.screenshot({
     path: path.join(screenshotDir, "02-user-home.png"),
     fullPage: true,
@@ -59,6 +69,12 @@ async function expectText(page, text, options = {}) {
   await userPage.getByRole("button", { name: "查看空场" }).click();
   await expectText(userPage, "可预约时段");
   assert.equal(await userPage.locator(".filter-chip").count(), 0);
+  await userPage.locator('.court-map__court[data-pitch="B2"]').click();
+  await expectText(userPage, "B2 · 七人制", { exact: true });
+  assert.equal(
+    await userPage.locator('.court-map__court[data-pitch="B2"]').getAttribute("aria-pressed"),
+    "true"
+  );
   const firstSlot = userPage.locator(".slot-button:not([disabled])").first();
   await firstSlot.click();
   const confirmButton = userPage.getByRole("button", { name: "去确认" });
@@ -71,8 +87,19 @@ async function expectText(page, text, options = {}) {
 
   await confirmButton.click();
   await expectText(userPage, "预订人信息");
+  assert.equal(await userPage.locator(".addon-item").count(), 3);
+  assert.equal(await userPage.getByText("冰红茶", { exact: true }).count(), 0);
   await userPage.locator('input[name="team"]').fill("自动验收 FC");
   await userPage.locator('textarea[name="note"]').fill("确认双端数据同步");
+  const bottlePlus = userPage.locator(
+    '[data-action="beverage-inc"][data-id="BEV-WATER"][data-unit="bottle"]'
+  );
+  await bottlePlus.click();
+  await bottlePlus.click();
+  await userPage
+    .locator('[data-action="beverage-inc"][data-id="BEV-WATER"][data-unit="box"]')
+    .click();
+  await expectText(userPage, "¥486", { exact: true });
   await userPage.screenshot({
     path: path.join(screenshotDir, "04-user-confirm.png"),
     fullPage: true,
@@ -88,6 +115,8 @@ async function expectText(page, text, options = {}) {
 
   await userPage.getByRole("button", { name: /查看凭证/ }).click();
   await expectText(userPage, "订单信息");
+  await expectText(userPage, "饮品加购", { exact: true });
+  await expectText(userPage, "矿泉水 · 2瓶", { exact: true });
   const orderNo = await userPage
     .locator(".voucher-info")
     .nth(1)
@@ -193,6 +222,26 @@ async function expectText(page, text, options = {}) {
   await adminPage.getByRole("button", { name: "用户管理" }).click();
   await expectText(adminPage, "用户管理", { exact: true });
   await adminPage.locator(".data-table tbody tr").first().waitFor();
+  await adminPage.getByRole("button", { name: "饮品管理" }).click();
+  await expectText(adminPage, "新增饮品", { exact: true });
+  await adminPage.getByRole("button", { name: /新增饮品/ }).click();
+  await adminPage.locator('#beverage-form input[name="name"]').fill("测试果汁");
+  await adminPage.locator('#beverage-form input[name="category"]').fill("果汁");
+  await adminPage.locator('#beverage-form input[name="stock"]').fill("96");
+  await adminPage.locator('#beverage-form input[name="mark"]').fill("果");
+  await adminPage.getByRole("button", { name: "保存饮品" }).click();
+  await expectText(adminPage, "测试果汁", { exact: true });
+  const teaRow = adminPage.locator("tr").filter({ hasText: "冰红茶" }).first();
+  await teaRow.getByRole("button", { name: "置顶" }).click();
+  await expectText(adminPage, "最多只能置顶 3 种饮品", { exact: true });
+  await adminPage.getByRole("button", { name: "预约设置" }).click();
+  await adminPage.locator('input[name="maxPinnedBeverages"]').fill("4");
+  await adminPage.waitForTimeout(120);
+  await adminPage.getByRole("button", { name: "保存预约规则" }).click();
+  await adminPage.getByRole("button", { name: "饮品管理" }).click();
+  const teaRowAfterUpdate = adminPage.locator("tr").filter({ hasText: "冰红茶" }).first();
+  await teaRowAfterUpdate.getByRole("button", { name: "置顶" }).click();
+  await teaRowAfterUpdate.getByRole("button", { name: "取消置顶" }).waitFor();
 
   assert.deepEqual(errors, [], errors.join("\n"));
   await browser.close();

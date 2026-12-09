@@ -15,6 +15,9 @@
   let bookingSelection = { date: "", pitchId: "", times: [] };
   let paymentTimer = null;
   let modalConfirmHandler = null;
+  let confirmDraftSignature = "";
+  let confirmFormState = { name: "", phone: "", team: "", note: "" };
+  let beverageSelection = {};
 
   const iconPaths = {
     home: '<path d="M3.5 10.5 12 3l8.5 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/>',
@@ -333,7 +336,7 @@
 
         <section class="section">
           <div class="night-poster">
-            <img src="../assets/images/stadium.jpg" alt="滨江足球公园夜间球场" />
+            <div class="night-poster__image" role="img" aria-label="滨江足球公园夜间球场"></div>
             <div class="night-poster__copy">
               <span>WORKDAY FOOTBALL</span>
               <h3>下班别急着回家，<br />你的队友已经在群里集合。</h3>
@@ -364,6 +367,56 @@
         </section>
       </div>`;
     screenTools.innerHTML = "";
+  }
+
+  function courtMapMarkup(state, date, selectedPitch) {
+    const zoneMarkup = (zone, label, orientation) => {
+      const zonePitches = state.pitches
+        .filter((pitch) => pitch.zone === zone && pitch.status === "active")
+        .sort((left, right) => left.id.localeCompare(right.id));
+      return `
+        <div class="court-map__zone court-map__zone--${zone.toLowerCase()}">
+          <span class="court-map__zone-label">${label}</span>
+          <div class="court-map__grid court-map__grid--${orientation}">
+            ${zonePitches
+              .map(
+                (pitch) => `
+                  <button
+                    class="court-map__court court-map__court--${orientation} ${
+                      pitch.id === selectedPitch.id ? "is-selected" : ""
+                    }"
+                    type="button"
+                    data-action="booking-pitch"
+                    data-pitch="${pitch.id}"
+                    data-date="${date}"
+                    aria-label="选择${pitch.shortName}，${pitch.sourceLabel}${pitch.orientation === "vertical" ? "竖放" : "横放"}"
+                    aria-pressed="${pitch.id === selectedPitch.id}"
+                  >
+                    <strong>${pitch.shortName}</strong>
+                  </button>`
+              )
+              .join("")}
+          </div>
+        </div>`;
+    };
+
+    return `
+      <section class="court-map-card" aria-label="球场分布预览">
+        <div class="court-map-card__head">
+          <div>
+            <h3>球场分布</h3>
+            <p>点击球场可快速切换</p>
+          </div>
+          <span>当前 ${escapeHTML(selectedPitch.shortName)} · ${
+            selectedPitch.orientation === "vertical" ? "竖放" : "横放"
+          }</span>
+        </div>
+        <div class="court-map">
+          ${zoneMarkup("A", "A区 · 左侧", "vertical")}
+          ${zoneMarkup("B", "B区 · 中部", "horizontal")}
+          ${zoneMarkup("C", "C区 · 右侧", "horizontal")}
+        </div>
+      </section>`;
   }
 
   function renderBooking(route, state) {
@@ -425,6 +478,8 @@
             })
             .join("")}
         </div>
+
+        ${courtMapMarkup(state, date, pitch)}
 
         <article class="selected-pitch-card">
           <span>${PitchStore.shortDate(date)} ${PitchStore.weekday(date)} · ${escapeHTML(pitch.feature)}</span>
@@ -513,6 +568,139 @@
     sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
   }
 
+  function beverageCart(state = PitchStore.load()) {
+    const lines = [];
+    Object.entries(beverageSelection).forEach(([beverageId, units]) => {
+      const beverage = (state.beverages || []).find((item) => item.id === beverageId);
+      if (!beverage) return;
+      if (Number(units.bottle || 0) > 0) {
+        lines.push({
+          beverageId,
+          name: beverage.name,
+          mark: beverage.mark,
+          unit: "bottle",
+          unitLabel: "瓶",
+          quantity: Number(units.bottle),
+          unitPrice: Number(beverage.bottlePrice),
+          amount: Number(units.bottle) * Number(beverage.bottlePrice),
+        });
+      }
+      if (Number(units.box || 0) > 0) {
+        lines.push({
+          beverageId,
+          name: beverage.name,
+          mark: beverage.mark,
+          unit: "box",
+          unitLabel: `箱（${beverage.unitsPerBox}瓶）`,
+          quantity: Number(units.box),
+          unitPrice: Number(beverage.boxPrice),
+          amount: Number(units.box) * Number(beverage.boxPrice),
+        });
+      }
+    });
+    return {
+      lines,
+      amount: lines.reduce((sum, line) => sum + line.amount, 0),
+    };
+  }
+
+  function beveragePayload() {
+    return beverageCart().lines.map((line) => ({
+      beverageId: line.beverageId,
+      unit: line.unit,
+      quantity: line.quantity,
+    }));
+  }
+
+  function syncBeveragePricing() {
+    const cart = beverageCart();
+    const draft = readDraft();
+    const total = Number(draft?.amount || 0) + cart.amount;
+    document.querySelectorAll("[data-beverage-quantity]").forEach((node) => {
+      const selected = beverageSelection[node.dataset.id] || { bottle: 0, box: 0 };
+      node.textContent = selected[node.dataset.unit] || 0;
+    });
+    document.querySelectorAll("[data-beverage-option]").forEach((node) => {
+      const selected = beverageSelection[node.dataset.id] || { bottle: 0, box: 0 };
+      node.classList.toggle("is-selected", Number(selected[node.dataset.unit] || 0) > 0);
+    });
+    const beverageTotal = document.getElementById("beverage-price-line");
+    const grandTotal = document.getElementById("confirm-grand-total");
+    const footerTotal = document.getElementById("confirm-footer-total");
+    const addonTotal = document.getElementById("addon-total");
+    if (beverageTotal) beverageTotal.textContent = PitchStore.money(cart.amount);
+    if (grandTotal) grandTotal.textContent = PitchStore.money(total);
+    if (footerTotal) footerTotal.textContent = PitchStore.money(total);
+    if (addonTotal) addonTotal.textContent = cart.amount ? `已选 ${cart.lines.length} 项` : "按需加购";
+  }
+
+  function changeBeverageQuantity(id, unit, delta) {
+    const state = PitchStore.load();
+    const beverage = (state.beverages || []).find((item) => item.id === id);
+    if (!beverage || !beverage.active) return;
+    const current = beverageSelection[id] || { bottle: 0, box: 0 };
+    const next = Math.max(Number(current[unit] || 0) + delta, 0);
+    const totalBottles =
+      next * (unit === "box" ? Number(beverage.unitsPerBox) : 1) +
+      Number(unit === "box" ? current.bottle : current.box) *
+        (unit === "box" ? 1 : Number(beverage.unitsPerBox));
+    if (delta > 0 && totalBottles > Number(beverage.stock || 0)) {
+      toast(`${beverage.name} 库存不足`);
+      return;
+    }
+    beverageSelection[id] = { ...current, [unit]: next };
+    syncBeveragePricing();
+  }
+
+  function beverageCardsMarkup(state) {
+    const limit = Math.max(Number(state.settings?.maxPinnedBeverages || 3), 1);
+    const active = (state.beverages || [])
+      .filter((beverage) => beverage.active && beverage.pinned)
+      .slice(0, limit);
+    if (!active.length) {
+      return `<div class="addon-empty">场馆暂未设置推荐饮品</div>`;
+    }
+    return active
+      .map((beverage) => {
+        const selected = beverageSelection[beverage.id] || { bottle: 0, box: 0 };
+        return `
+          <article class="addon-item addon-item--compact">
+            <div class="addon-item__identity">
+              <span class="addon-item__mark">${escapeHTML(beverage.mark)}</span>
+              <div>
+                <strong>${escapeHTML(beverage.name)}</strong>
+                <span>${escapeHTML(beverage.category)} · 库存 ${beverage.stock} 瓶</span>
+              </div>
+            </div>
+            <div class="addon-options addon-options--inline">
+              <div class="addon-option addon-option--compact ${Number(selected.bottle) ? "is-selected" : ""}" data-beverage-option data-id="${beverage.id}" data-unit="bottle">
+                <div class="addon-option__copy">
+                  <strong>按瓶</strong>
+                  <span>${PitchStore.money(beverage.bottlePrice)}/瓶</span>
+                </div>
+                <div class="quantity-control">
+                  <button type="button" data-action="beverage-dec" data-id="${beverage.id}" data-unit="bottle" aria-label="减少${escapeHTML(beverage.name)}瓶装数量">−</button>
+                  <span data-beverage-quantity data-id="${beverage.id}" data-unit="bottle">${selected.bottle || 0}</span>
+                  <button type="button" data-action="beverage-inc" data-id="${beverage.id}" data-unit="bottle" aria-label="增加${escapeHTML(beverage.name)}瓶装数量">＋</button>
+                </div>
+              </div>
+              <div class="addon-option addon-option--compact ${Number(selected.box) ? "is-selected" : ""}" data-beverage-option data-id="${beverage.id}" data-unit="box">
+                <div class="addon-option__copy">
+                  <strong>按箱</strong>
+                  <span>${PitchStore.money(beverage.boxPrice)}/箱 · ${beverage.unitsPerBox} 瓶</span>
+                </div>
+                <div class="quantity-control">
+                  <button type="button" data-action="beverage-dec" data-id="${beverage.id}" data-unit="box" aria-label="减少${escapeHTML(beverage.name)}箱装数量">−</button>
+                  <span data-beverage-quantity data-id="${beverage.id}" data-unit="box">${selected.box || 0}</span>
+                  <button type="button" data-action="beverage-inc" data-id="${beverage.id}" data-unit="box" aria-label="增加${escapeHTML(beverage.name)}箱装数量">＋</button>
+                </div>
+              </div>
+            </div>
+          </article>`;
+      })
+      .join("");
+  }
+
   function renderConfirm(route, state) {
     const draft = readDraft();
     if (!draft || !draft.times?.length) {
@@ -528,6 +716,19 @@
 
     const user = currentUser(state);
     const times = draft.times;
+    const signature = `${draft.date}|${draft.pitchId}|${draft.times.join(",")}`;
+    if (confirmDraftSignature !== signature) {
+      confirmDraftSignature = signature;
+      confirmFormState = {
+        name: user?.name || "",
+        phone: user?.phone || "",
+        team: "",
+        note: "",
+      };
+      beverageSelection = {};
+    }
+    const cart = beverageCart(state);
+    const grandTotal = Number(draft.amount) + cart.amount;
     screen.innerHTML = `
       <div class="screen-content screen-content--with-sticky screen-content--flush">
         <article class="ticket-card">
@@ -556,22 +757,35 @@
             <div class="field-grid field-grid--two">
               <label class="field">
                 <span>联系人</span>
-                <input name="name" autocomplete="name" required maxlength="20" value="${escapeHTML(user?.name || "")}" placeholder="请输入联系人姓名" />
+                <input name="name" autocomplete="name" required maxlength="20" data-confirm-field="name" value="${escapeHTML(confirmFormState.name)}" placeholder="请输入联系人姓名" />
               </label>
               <label class="field">
                 <span>手机号</span>
-                <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required pattern="1[3-9][0-9]{9}" maxlength="11" value="${escapeHTML(user?.phone || "")}" placeholder="用于接收入场信息" />
+                <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required pattern="1[3-9][0-9]{9}" maxlength="11" data-confirm-field="phone" value="${escapeHTML(confirmFormState.phone)}" placeholder="用于接收入场信息" />
               </label>
             </div>
             <div class="field-grid" style="margin-top:13px">
               <label class="field">
                 <span>球队名称（选填）</span>
-                <input name="team" maxlength="24" value="" placeholder="例如：白鹭 FC" />
+                <input name="team" maxlength="24" data-confirm-field="team" value="${escapeHTML(confirmFormState.team)}" placeholder="例如：白鹭 FC" />
               </label>
               <label class="field">
                 <span>给场馆留言（选填）</span>
-                <textarea name="note" maxlength="80" placeholder="例如：需要两套训练背心、18:30 到场"></textarea>
+                <textarea name="note" maxlength="80" data-confirm-field="note" placeholder="例如：需要两套训练背心、18:30 到场">${escapeHTML(confirmFormState.note)}</textarea>
               </label>
+            </div>
+          </section>
+
+          <section class="form-section addon-section">
+            <div class="addon-section__head">
+              <div>
+                <h3>饮品加购</h3>
+                <p>仅展示场馆置顶饮品，可与场地费一起结算</p>
+              </div>
+              <span id="addon-total">${cart.amount ? `已选 ${cart.lines.length} 项` : "按需加购"}</span>
+            </div>
+            <div class="addon-list">
+              ${beverageCardsMarkup(state)}
             </div>
           </section>
 
@@ -587,9 +801,13 @@
                     </div>`
                 )
                 .join("")}
+              <div class="price-line">
+                <span>饮品加购</span>
+                <strong id="beverage-price-line">${PitchStore.money(cart.amount)}</strong>
+              </div>
               <div class="price-line price-line--total">
                 <span>应付金额</span>
-                <strong>${PitchStore.money(draft.amount)}</strong>
+                <strong id="confirm-grand-total">${PitchStore.money(grandTotal)}</strong>
               </div>
             </div>
           </section>
@@ -614,7 +832,7 @@
       <div class="confirm-footer">
         <div class="confirm-footer__price">
           <span>合计</span>
-          <strong>${PitchStore.money(draft.amount)}</strong>
+          <strong id="confirm-footer-total">${PitchStore.money(grandTotal)}</strong>
         </div>
         <button class="primary-button" type="submit" form="booking-confirm-form">
           提交订单 ${icon("arrowRight")}
@@ -717,6 +935,13 @@
           <button class="secondary-button" type="button" data-nav="home">返回首页</button>
           <button class="primary-button" type="button" data-action="view-order" data-order="${order.id}">查看凭证 ${icon("arrowRight")}</button>
         </div>
+        ${
+          order.beverages?.length
+            ? `<div class="notice-box" style="margin-top:14px">${icon("ticket")}<span>饮品加购：${order.beverages
+                .map((line) => `${escapeHTML(line.name)} × ${line.quantity}${line.unit === "box" ? "箱" : "瓶"}`)
+                .join("、")}，已一并计入订单金额。</span></div>`
+            : ""
+        }
         <div class="notice-box" style="margin-top:18px">
           ${icon("info")}
           <span>建议提前 10 分钟到场。前台出示入场二维码，即可领取更衣柜钥匙。客服电话：${escapeHTML(state.settings.servicePhone)}</span>
@@ -939,6 +1164,24 @@
           <div class="detail-row"><span>下单时间</span><strong>${PitchStore.formatDateTime(order.createdAt)}</strong></div>
           <div class="detail-row"><span>留言</span><strong>${escapeHTML(order.note || "无")}</strong></div>
         </section>
+
+        ${
+          order.beverages?.length
+            ? `<section class="detail-section">
+                <h3>饮品加购</h3>
+                ${order.beverages
+                  .map(
+                    (line) => `
+                      <div class="detail-row">
+                        <span>${escapeHTML(line.name)} · ${line.quantity}${escapeHTML(line.unitLabel)}</span>
+                        <strong>${PitchStore.money(line.amount)}</strong>
+                      </div>`
+                  )
+                  .join("")}
+                <div class="detail-row"><span>饮品合计</span><strong>${PitchStore.money(order.beverageAmount)}</strong></div>
+              </section>`
+            : ""
+        }
 
         <div class="detail-actions">${actions}</div>
       </div>`;
@@ -1189,6 +1432,7 @@
         team: formData.get("team"),
         note: formData.get("note"),
         times: draft.times,
+        beverages: beveragePayload(),
       });
       saveActiveOrder(order.id);
       navigate("payment", { id: order.id });
@@ -1292,6 +1536,8 @@
         toast("请先选择时段", "error");
         return;
       }
+      confirmDraftSignature = "";
+      beverageSelection = {};
       writeDraft(draft);
       navigate("confirm");
       return;
@@ -1299,6 +1545,14 @@
     if (action === "order-filter") {
       orderFilter = target.dataset.filter;
       render();
+      return;
+    }
+    if (action === "beverage-inc" || action === "beverage-dec") {
+      changeBeverageQuantity(
+        target.dataset.id,
+        target.dataset.unit,
+        action === "beverage-inc" ? 1 : -1
+      );
       return;
     }
     if (action === "view-order") {
@@ -1410,6 +1664,11 @@
 
   screen.addEventListener("click", handleScreenClick);
   screenTools.addEventListener("click", handleScreenClick);
+
+  screen.addEventListener("input", (event) => {
+    const field = event.target.dataset.confirmField;
+    if (field) confirmFormState[field] = event.target.value;
+  });
 
   screen.addEventListener("keydown", (event) => {
     const target = event.target.closest(".order-card__main");
