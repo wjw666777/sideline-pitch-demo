@@ -560,6 +560,10 @@ image {
   background: #0e4634;
 }
 
+.pitch-choice--pressed {
+  opacity: 0.82;
+}
+
 .pitch-choice.is-active .pitch-choice__meta,
 .pitch-choice.is-active .pitch-choice__available {
   color: rgba(255, 255, 255, 0.62);
@@ -687,10 +691,14 @@ image {
   color: rgba(255, 255, 255, 0.58);
 }
 
-.slot[disabled] {
+.slot.is-unavailable {
   border-color: transparent;
   color: #9ca29d;
   background: #e9e6dc;
+}
+
+.slot--pressed {
+  opacity: 0.84;
 }
 
 .sticky-bar {

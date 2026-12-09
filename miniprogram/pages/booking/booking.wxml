@@ -17,17 +17,20 @@
     </scroll-view>
 
     <view class="pitch-grid">
-      <button
+      <view
         wx:for="{{pitches}}"
         wx:key="id"
         class="pitch-choice {{selectedPitchId === item.id ? 'is-active' : ''}}"
+        hover-class="pitch-choice--pressed"
+        role="button"
+        aria-pressed="{{selectedPitchId === item.id}}"
         data-id="{{item.id}}"
         bind:tap="choosePitch"
       >
         <text class="pitch-choice__name">{{item.shortName}}</text>
         <text class="pitch-choice__meta">{{item.area}}</text>
         <text class="pitch-choice__available">{{item.availableCount}}个空场</text>
-      </button>
+      </view>
     </view>
 
     <view class="court-map-card">
@@ -85,25 +88,27 @@
       <view class="empty__title">正在查询空场</view>
     </view>
     <view wx:elif="{{slots.length}}" class="slot-grid">
-      <button
+      <view
         wx:for="{{slots}}"
         wx:key="startTime"
-        class="slot {{item.selected ? 'is-selected' : ''}}"
+        class="slot {{item.selected ? 'is-selected' : ''}} {{item.unavailable ? 'is-unavailable' : ''}}"
+        hover-class="slot--pressed"
+        role="button"
+        aria-disabled="{{item.unavailable}}"
         data-time="{{item.startTime}}"
         bind:tap="toggleSlot"
-        disabled="{{item.unavailable}}"
       >
         <view>
           <text class="slot__time">{{item.startTime}}</text>
           <text class="slot__range">{{item.range}}</text>
         </view>
         <text class="slot__price">{{item.selected ? '已选中' : item.label}}</text>
-      </button>
+      </view>
     </view>
     <view wx:else class="empty">
       <view class="empty__mark">光</view>
       <view class="empty__title">这个日期暂无空场</view>
-      <view class="empty__desc">换个日期或赛制再看看</view>
+      <view class="empty__desc">换个日期或球场再看看</view>
     </view>
   </view>
 
