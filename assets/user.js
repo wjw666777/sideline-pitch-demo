@@ -24,6 +24,13 @@
     team: "",
     teamLevel: "中等",
     jerseyColor: "白色",
+    playerCount: "",
+    team2: "",
+    team2Level: "中等",
+    team2JerseyColor: "白色",
+    team2PlayerCount: "",
+    team2ContactName: "",
+    team2ContactPhone: "",
     note: "",
   };
   let beverageSelection = {};
@@ -426,14 +433,52 @@
           }</span>
         </div>
         <div class="court-map">
-          ${zoneMarkup("A", "A区 · 左侧", "vertical")}
+          ${zoneMarkup("A", "A区 · 左侧", "horizontal")}
           ${zoneMarkup("B", "B区 · 中部", "horizontal")}
-          ${zoneMarkup("C", "C区 · 右侧", "horizontal")}
+          ${zoneMarkup("C", "C区 · 右侧", "vertical")}
         </div>
       </section>`;
   }
 
-  function renderBooking(route, state) {
+  function staticCourtMapMarkup(state) {
+    const zoneMarkup = (zone, label, orientation) => {
+      const zonePitches = state.pitches
+        .filter((pitch) => pitch.zone === zone && pitch.status === "active")
+        .sort((left, right) => left.id.localeCompare(right.id));
+      return `
+        <div class="court-map__zone court-map__zone--${zone.toLowerCase()}">
+          <span class="court-map__zone-label">${label}</span>
+          <div class="court-map__grid court-map__grid--${orientation}">
+            ${zonePitches
+              .map(
+                (pitch) => `
+                  <div class="court-map__court court-map__court--${orientation}">
+                    <strong>${escapeHTML(pitch.shortName)}</strong>
+                  </div>`
+              )
+              .join("")}
+          </div>
+        </div>`;
+    };
+
+    return `
+      <section class="court-map-card court-map-card--static" aria-label="球场分布示意图">
+        <div class="court-map-card__head">
+          <div>
+            <h3>球场分布</h3>
+            <p>A/B/C 分区 · 每片 50m × 30m</p>
+          </div>
+          <span>11 片七人制</span>
+        </div>
+        <div class="court-map">
+          ${zoneMarkup("A", "A区 · 左侧", "horizontal")}
+          ${zoneMarkup("B", "B区 · 中部", "horizontal")}
+          ${zoneMarkup("C", "C区 · 右侧", "vertical")}
+        </div>
+      </section>`;
+  }
+
+  function renderBookingLegacy(route, state) {
     const dates = dateChoices(state, 7);
     let date = route.params.get("date") || PitchStore.dateKey(new Date());
     if (!state.schedule[date]) date = dates[0].key;
@@ -463,22 +508,40 @@
       ? Number(bookingMode === "half" ? selectedSlot.halfPrice : selectedSlot.fullPrice)
       : 0;
 
-    const teamSides = (slot) => {
-      const sides = [];
-      (slot.bookings || []).forEach((booking) => {
-        sides.push({
-          name: booking.teamName || "已预约球队",
-          level: booking.teamLevel || "水平待确认",
-          jersey: booking.jerseyColor || "球衣待确认",
-        });
-        if (booking.mode === "full" && sides.length < 2) {
-          sides.push({ name: "对手已包含", level: "全场预约", jersey: "双方费用已付", muted: true });
-        }
-      });
-      while (sides.length < 2) {
-        sides.push({ name: "等待球队约战", level: "可预订这一半", jersey: "选择后展示球队", muted: true });
+    const jerseyColor = (name) =>
+      ({
+        白色: "#f8f7f0",
+        黑色: "#1b2520",
+        绿色: "#2f7d56",
+        红色: "#d94b43",
+        蓝色: "#3f6fba",
+        黄色: "#e9c447",
+      })[name] || "#d7d5cc";
+
+    const bookingMarkup = (slot) => {
+      const bookings = slot.bookings || [];
+      if (!bookings.length) {
+        return `
+          <span class="schedule-slot__empty">
+            <strong>空场</strong>
+            <small>等待球队约战 · 可按半场或全场预订</small>
+          </span>`;
       }
-      return sides.slice(0, 2);
+      return `
+        <span class="schedule-bookings">
+          ${bookings
+            .map(
+              (booking) => `
+                <span class="schedule-booking">
+                  <span class="schedule-booking__dot" style="--jersey:${jerseyColor(booking.jerseyColor)}"></span>
+                  <span class="schedule-booking__copy">
+                    <strong>${escapeHTML(booking.teamName || "已预约球队")}</strong>
+                    <small>${escapeHTML(booking.teamLevel || "水平待确认")} · ${escapeHTML(booking.jerseyColor || "球衣待确认")}球衣${booking.mode === "full" ? " · 全场" : ""}</small>
+                  </span>
+                </span>`
+            )
+            .join("")}
+        </span>`;
     };
 
     screen.innerHTML = `
@@ -521,102 +584,105 @@
           </div>
         </section>
 
-        <div class="pitch-selector" aria-label="选择场地">
-          ${activePitches
-            .map((item) => {
-              const availability = futureSlots(state, date, item.id).filter(
-                ([, slot]) => slot.status === "available"
-              ).length;
-              return `
-                <button class="pitch-choice ${item.id === pitch.id ? "is-active" : ""}" type="button" data-action="booking-pitch" data-pitch="${item.id}" data-date="${date}">
-                  <strong>${item.shortName}</strong>
-                  <span>${item.area}</span>
-                  <small>${availability} 个空场</small>
-                </button>`;
-            })
-            .join("")}
-        </div>
-
         ${courtMapMarkup(state, date, pitch)}
 
-        <article class="selected-pitch-card">
-          <span>${PitchStore.shortDate(date)} ${PitchStore.weekday(date)} · ${escapeHTML(pitch.feature)}</span>
-          <h2>${escapeHTML(pitch.name)}</h2>
-          <p>${escapeHTML(pitch.surface)}，可容纳 ${pitch.capacity} 人</p>
-          <div class="pitch-visual-meta">
-            <div><span>场地尺寸</span><strong>${escapeHTML(pitch.area)}</strong></div>
-            <div><span>半场 / 全场</span><strong>${PitchStore.money(selectedSlot?.halfPrice || 300)} / ${PitchStore.money(selectedSlot?.fullPrice || 600)}</strong></div>
-            <div><span>标准场次</span><strong>2 小时</strong></div>
-          </div>
-        </article>
+        <section class="pitch-schedule-card" aria-label="${escapeHTML(pitch.shortName)} 场次安排">
+          <header class="pitch-schedule-card__head">
+            <div class="pitch-schedule-card__topline">
+              <span>${PitchStore.shortDate(date)} ${PitchStore.weekday(date)} · ${escapeHTML(pitch.feature)}</span>
+              <span>当前场地</span>
+            </div>
+            <div class="pitch-schedule-card__title">
+              <div>
+                <h2>${escapeHTML(pitch.name)}</h2>
+                <p>${escapeHTML(pitch.surface)} · ${escapeHTML(pitch.area)} · 可容纳 ${pitch.capacity} 人</p>
+              </div>
+              <strong>${escapeHTML(pitch.shortName)}</strong>
+            </div>
+            <div class="pitch-schedule-card__meta">
+              <div><span>固定场次</span><strong>2 小时 / 场</strong></div>
+              <div><span>半场价格</span><strong>${PitchStore.money(slots[0]?.[1]?.halfPrice || 300)} 起</strong></div>
+              <div><span>全场价格</span><strong>${PitchStore.money(slots[0]?.[1]?.fullPrice || 600)} 起</strong></div>
+            </div>
+          </header>
 
-        <div class="time-section-title">
-          <div>
-            <strong>选择场次</strong>
-            <span>${PitchStore.weekday(date)}固定 ${slots.length} 个时段</span>
+          <div class="pitch-schedule-card__bar">
+            <div>
+              <strong>${bookingMode === "half" ? "半场场次" : "全场场次"}</strong>
+              <span>${bookingMode === "half" ? "选择一支球队的费用" : "一次包下两支球队费用"}</span>
+            </div>
+            <span>${slots.length} 个时段</span>
           </div>
-          <span>${bookingMode === "half" ? "半场价" : "全场价"}</span>
-        </div>
-        <div class="match-list">
-          ${slots
-            .map(([time, slot]) => {
-              const selected = bookingSelection.times.includes(time);
-              const occupied = PitchStore.occupiedUnits(slot);
-              const requestedUnits = bookingMode === "full" ? 2 : 1;
-              const unavailable =
-                slot.status === "closed" || occupied + requestedUnits > 2;
-              const price = bookingMode === "half" ? slot.halfPrice : slot.fullPrice;
-              const sides = teamSides(slot);
-              const statusText =
-                slot.status === "closed"
-                  ? "场次关闭"
-                  : occupied >= 2
-                    ? "已订满"
-                    : occupied === 1 && bookingMode === "full"
-                      ? "仅余半场"
-                      : occupied === 1
-                        ? "可约另一半"
-                        : "可预订";
-              return `
-                <button class="match-card ${selected ? "is-selected" : ""}" type="button"
-                  data-action="select-session" data-time="${time}" data-pitch="${pitch.id}" data-date="${date}"
-                  ${unavailable ? "disabled" : ""} aria-pressed="${selected}">
-                  <span class="match-card__top">
-                    <span class="match-card__time">
+
+          <div class="schedule-slot-list">
+            ${slots
+              .map(([time, slot]) => {
+                const selected = bookingSelection.times.includes(time);
+                const occupied = PitchStore.occupiedUnits(slot);
+                const requestedUnits = bookingMode === "full" ? 2 : 1;
+                const unavailable =
+                  slot.status === "closed" || occupied + requestedUnits > 2;
+                const price = bookingMode === "half" ? slot.halfPrice : slot.fullPrice;
+                const statusText =
+                  slot.status === "closed"
+                    ? "关闭"
+                    : occupied >= 2
+                      ? "满场"
+                      : occupied === 1 && bookingMode === "full"
+                        ? "仅余半场"
+                        : occupied === 1
+                          ? "可约另一半"
+                          : "空闲";
+                return `
+                  <button class="schedule-slot ${selected ? "is-selected" : ""} ${unavailable ? "is-unavailable" : ""}" type="button"
+                    data-action="select-session" data-time="${time}" data-pitch="${pitch.id}" data-date="${date}"
+                    ${unavailable ? "disabled" : ""} aria-pressed="${selected}">
+                    <span class="schedule-slot__time">
                       <strong>${time}—${slot.endTime}</strong>
                       <small>${statusText}</small>
                     </span>
-                    <span class="match-card__price">
+                    <span class="schedule-slot__teams">
+                      ${bookingMarkup(slot)}
+                    </span>
+                    <span class="schedule-slot__price">
                       <small>${bookingMode === "half" ? "半场" : "全场"}</small>
                       <strong>${PitchStore.money(price)}</strong>
+                      <span>${selected ? "已选" : unavailable ? "不可选" : "选择"}</span>
                     </span>
-                  </span>
-                  <span class="match-card__teams">
-                    ${sides
-                      .map(
-                        (side, index) => `
-                          <span class="match-team ${side.muted ? "is-empty" : ""}">
-                            <span class="match-team__mark">${index + 1}</span>
-                            <span class="match-team__copy">
-                              <strong>${escapeHTML(side.name)}</strong>
-                              <small>${escapeHTML(side.level)} · ${escapeHTML(side.jersey)}</small>
-                            </span>
-                          </span>`
-                      )
-                      .join('<span class="match-vs">VS</span>')}
-                  </span>
-                  <span class="match-card__foot">
-                    <span>${selected ? "已选择这个场次" : slot.status === "partial" ? "已被预订半场，仍可加入" : "FIFA认证草 · 50m × 30m"}</span>
-                    <span>${selected ? "已选" : unavailable ? "不可选" : "选择"}</span>
-                  </span>
+                  </button>`;
+              })
+              .join("")}
+            ${
+              slots.length
+                ? ""
+                : `<div class="empty-state" style="min-height:180px"><div class="empty-state__mark">${icon("clock")}</div><h2>今天已经没有可订时段</h2><p>换个日期再看看</p></div>`
+            }
+          </div>
+        </section>
+
+        <div class="pitch-switch-head">
+          <div>
+            <strong>切换场地</strong>
+            <span>也可以直接点击上方球场分布图</span>
+          </div>
+          <span>${activePitches.length} 片开放</span>
+        </div>
+        <div class="pitch-selector pitch-selector--compact" aria-label="选择其他场地">
+          ${activePitches
+            .filter((item) => item.id !== pitch.id)
+            .map((item) => {
+              const availability = futureSlots(state, date, item.id).filter(
+                ([, slot]) =>
+                  slot.status !== "closed" && PitchStore.occupiedUnits(slot) < 2
+              ).length;
+              return `
+                <button class="pitch-choice" type="button" data-action="booking-pitch" data-pitch="${item.id}" data-date="${date}">
+                  <strong>${item.shortName}</strong>
+                  <span>${item.area}</span>
+                  <small>${availability} 个场次可约</small>
                 </button>`;
             })
             .join("")}
-          ${
-            slots.length
-              ? ""
-              : `<div class="empty-state" style="grid-column:1/-1;min-height:180px"><div class="empty-state__mark">${icon("clock")}</div><h2>今天已经没有可订时段</h2><p>换个日期再看看</p></div>`
-          }
         </div>
       </div>`;
 
@@ -630,6 +696,142 @@
           去确认 ${icon("arrowRight")}
         </button>
       </div>`;
+  }
+
+  function renderBooking(route, state) {
+    const dates = dateChoices(state, 7);
+    let date = route.params.get("date") || PitchStore.dateKey(new Date());
+    if (!state.schedule[date]) date = dates[0].key;
+    bookingSelection.date = date;
+
+    const activePitches = state.pitches.filter((pitch) => pitch.status === "active");
+    if (!activePitches.length) {
+      screen.innerHTML = `<div class="empty-state"><div class="empty-state__mark">${icon("ball")}</div><h2>暂无开放场地</h2></div>`;
+      screenTools.innerHTML = "";
+      return;
+    }
+
+    let bookableCount = 0;
+    let joinCount = 0;
+    let fullCount = 0;
+    activePitches.forEach((pitch) => {
+      futureSlots(state, date, pitch.id).forEach(([, slot]) => {
+        const occupied = PitchStore.occupiedUnits(slot);
+        if (slot.status === "closed" || occupied >= 2) fullCount += 1;
+        else if (occupied === 1) joinCount += 1;
+        else bookableCount += 1;
+      });
+    });
+
+    screen.innerHTML = `
+      <div class="screen-content booking-content">
+        <div class="booking-datebar" aria-label="选择日期">
+          ${dates
+            .map(
+              (item) => `
+                <button class="booking-date ${item.key === date ? "is-active" : ""}" type="button" data-action="booking-date" data-date="${item.key}" aria-pressed="${item.key === date}">
+                  <span>${PitchStore.relativeDate(item.key)}</span>
+                  <strong>${item.day}</strong>
+                  <small>${item.month}</small>
+                </button>`
+            )
+            .join("")}
+        </div>
+
+        <section class="booking-hero">
+          <div class="booking-hero__copy">
+            <span>${PitchStore.weekday(date)} · ${PitchStore.shortDate(date)}</span>
+            <h2>${bookableCount} 个空场，等你开球。</h2>
+            <p>预订整片场地，或加入正在进行约球的半场。</p>
+          </div>
+          <div class="booking-hero__stats">
+            <div><span>开放场地</span><strong>${activePitches.length}</strong></div>
+            <div><span>可预订</span><strong>${bookableCount}</strong></div>
+            <div><span>可约球</span><strong>${joinCount}</strong></div>
+          </div>
+        </section>
+
+        ${staticCourtMapMarkup(state)}
+
+        <div class="booking-list-head">
+          <div>
+            <span>SESSION BOARD</span>
+            <h3>全部场地</h3>
+          </div>
+          <span>${PitchStore.shortDate(date)} · 3 个固定场次</span>
+        </div>
+
+        <div class="pitch-board-list" aria-label="${PitchStore.shortDate(date)} 全部场地时段">
+          ${activePitches
+            .map((pitch, pitchIndex) => {
+              const slots = futureSlots(state, date, pitch.id);
+              const courtNumber = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一"][pitchIndex] || String(pitchIndex + 1);
+              return `
+                <article class="pitch-board-card">
+                  <header class="pitch-board-card__head">
+                    <div>
+                      <strong>${escapeHTML(pitch.shortName)}</strong>
+                      <span>${escapeHTML(pitch.area)}</span>
+                    </div>
+                    <span>${courtNumber}号场</span>
+                  </header>
+                  <div class="pitch-board-card__slots">
+                    ${slots
+                      .map(([time, slot]) => {
+                        const bookings = slot.bookings || [];
+                        const displayTeams = bookings.flatMap((item) => {
+                          const first = {
+                            teamName: item.teamName || "已预约球队",
+                            teamLevel: item.teamLevel || "待确认",
+                            jerseyColor: item.jerseyColor || "待确认",
+                          };
+                          if (item.mode !== "full") return [first];
+                          return [
+                            first,
+                            {
+                              teamName: item.opponentTeamName || "对手待定",
+                              teamLevel: item.opponentTeamLevel || "待确认",
+                              jerseyColor: item.opponentJerseyColor || "待确认",
+                            },
+                          ];
+                        });
+                        const occupied = PitchStore.occupiedUnits(slot);
+                        const isClosed = slot.status === "closed";
+                        const isFull = occupied >= 2;
+                        const isJoin = occupied === 1;
+                        const stateClass = isClosed || isFull ? "is-full" : isJoin ? "is-join" : "is-open";
+                        const detail =
+                          isClosed
+                            ? `<strong>场次关闭</strong><small>该时段暂不开放</small>`
+                            : isFull
+                              ? `<strong>满场：${escapeHTML(displayTeams.map((item) => item.teamName).join(" & ") || "已包场")}</strong><small>水平：${escapeHTML(displayTeams.map((item) => item.teamLevel).join("、"))} · 球衣：${escapeHTML(displayTeams.map((item) => item.jerseyColor).join("、"))}</small>`
+                              : isJoin
+                                ? `<strong>对手：${escapeHTML(displayTeams.map((item) => item.teamName).join("、"))}</strong><small>水平：${escapeHTML(displayTeams.map((item) => item.teamLevel).join("、"))} · 球衣：${escapeHTML(displayTeams.map((item) => item.jerseyColor).join("、"))}</small>`
+                                : `<strong>空位</strong><small>当前无人，可预订</small>`;
+                        return `
+                          <div class="pitch-slot-row ${stateClass}" data-date="${date}" data-pitch="${pitch.id}" data-time="${time}">
+                            <span class="pitch-slot-row__time">${time}–${slot.endTime}</span>
+                            <span class="pitch-slot-row__detail">${detail}</span>
+                            ${
+                              stateClass === "is-open" || isJoin
+                                ? `<button type="button" class="${isJoin ? "is-join-action" : ""}" data-action="prebook-session" data-time="${time}" data-pitch="${pitch.id}" data-date="${date}">${isJoin ? "约球" : "预订"}</button>`
+                                : `<span class="pitch-slot-row__state">${isJoin ? "约球" : isClosed ? "关闭" : "满场"}</span>`
+                            }
+                          </div>`;
+                      })
+                      .join("")}
+                  </div>
+                </article>`;
+            })
+            .join("")}
+        </div>
+
+        <div class="booking-board-note">
+          ${icon("info")}
+          <span>点击“预订”或“约球”进入订单页；满场时段暂不可选。</span>
+        </div>
+      </div>`;
+    screenTools.innerHTML = "";
   }
 
   function draftFromSelection(state) {
@@ -651,6 +853,14 @@
       startTime: slot.startTime,
       endTime: slot.endTime,
       durationHours: 2,
+      halfPrice: Number(slot.halfPrice),
+      fullPrice: Number(slot.fullPrice),
+      opponents: (slot.bookings || []).map((booking) => ({
+        teamName: booking.teamName || "已预约球队",
+        teamLevel: booking.teamLevel || "水平待确认",
+        jerseyColor: booking.jerseyColor || "球衣待确认",
+        mode: booking.mode || "half",
+      })),
       amount,
       savedAt: new Date().toISOString(),
     };
@@ -781,6 +991,123 @@
       .join("");
   }
 
+  const TEAM_LEVELS = [
+    ["娱乐", "轻松约球"],
+    ["中等", "稳定配合"],
+    ["强队", "对抗强度高"],
+  ];
+  const JERSEY_COLORS = [
+    ["白色", "#f8f7f0"],
+    ["黑色", "#1b2520"],
+    ["绿色", "#2f7d56"],
+    ["红色", "#d94b43"],
+    ["蓝色", "#3f6fba"],
+    ["黄色", "#e9c447"],
+  ];
+
+  function teamProfileSectionMarkup({
+    sectionClass = "",
+    title,
+    description,
+    badge,
+    nameField,
+    levelField,
+    jerseyField,
+    playerField,
+    teamName,
+    playerCount,
+    level,
+    jersey,
+    showContact = false,
+    contactName = "",
+    contactPhone = "",
+    contactNameField = "",
+    contactPhoneField = "",
+  }) {
+    return `
+      <section class="form-section team-profile-section ${sectionClass}">
+        <div class="form-title-row">
+          <div>
+            <h3>${escapeHTML(title)}</h3>
+            <p>${escapeHTML(description)}</p>
+          </div>
+          <span>${escapeHTML(badge)}</span>
+        </div>
+        <div class="team-profile-primary">
+          <label class="field">
+            <span>球队名称</span>
+            <input name="${nameField}" maxlength="24" required data-confirm-field="${nameField}" value="${escapeHTML(teamName)}" placeholder="例如：白鹭 FC" />
+          </label>
+          <label class="field">
+            <span>本队人数（选填）</span>
+            <input name="${playerField}" type="number" inputmode="numeric" min="1" max="30" data-confirm-field="${playerField}" value="${playerCount || ""}" placeholder="14" />
+          </label>
+        </div>
+        <fieldset class="choice-fieldset">
+          <legend>球队水平</legend>
+          <div class="choice-row">
+            ${TEAM_LEVELS.map(
+              ([value, hint]) => `
+                <label class="choice-chip">
+                  <input type="radio" name="${levelField}" value="${value}" data-confirm-field="${levelField}" ${level === value ? "checked" : ""} required />
+                  <span><strong>${value}</strong><small>${hint}</small></span>
+                </label>`
+            ).join("")}
+          </div>
+        </fieldset>
+        <fieldset class="choice-fieldset">
+          <legend>球衣颜色</legend>
+          <div class="jersey-row">
+            ${JERSEY_COLORS.map(
+              ([value, color]) => `
+                <label class="jersey-choice" title="${value}">
+                  <input type="radio" name="${jerseyField}" value="${value}" data-confirm-field="${jerseyField}" ${jersey === value ? "checked" : ""} required />
+                  <span class="jersey-choice__swatch" style="--jersey:${color}"></span>
+                  <small>${value}</small>
+                </label>`
+            ).join("")}
+          </div>
+        </fieldset>
+        ${
+          showContact
+            ? `<div class="field-grid field-grid--two team-contact-fields">
+                <label class="field">
+                  <span>客队联系人（选填）</span>
+                  <input name="${contactNameField}" maxlength="20" data-confirm-field="${contactNameField}" value="${escapeHTML(contactName)}" placeholder="客队联系人" />
+                </label>
+                <label class="field">
+                  <span>客队手机号（选填）</span>
+                  <input name="${contactPhoneField}" type="tel" inputmode="numeric" maxlength="11" pattern="1[3-9][0-9]{9}" data-confirm-field="${contactPhoneField}" value="${escapeHTML(contactPhone)}" placeholder="客队手机号" />
+                </label>
+              </div>`
+            : ""
+        }
+      </section>`;
+  }
+
+  function teamsForOrder(order) {
+    if (order.teams?.length) return order.teams;
+    const fallback = [
+      {
+        name: order.customer?.team || "个人预约",
+        level: order.customer?.teamLevel || "未填写",
+        jerseyColor: order.customer?.jerseyColor || "未填写",
+        contactName: order.customer?.name || "",
+        contactPhone: order.customer?.phone || "",
+      },
+    ];
+    if (order.mode === "full") {
+      fallback.push({
+        name: "对手待定",
+        level: "待确认",
+        jerseyColor: "待确认",
+        contactName: "",
+        contactPhone: "",
+      });
+    }
+    return fallback;
+  }
+
   function renderConfirm(route, state) {
     const draft = readDraft();
     if (!draft || !draft.times?.length) {
@@ -796,7 +1123,7 @@
 
     const user = currentUser(state);
     const times = draft.times;
-    const signature = `${draft.date}|${draft.pitchId}|${draft.times.join(",")}|${draft.mode}`;
+    const signature = `${draft.date}|${draft.pitchId}|${draft.times.join(",")}`;
     if (confirmDraftSignature !== signature) {
       confirmDraftSignature = signature;
       confirmFormState = {
@@ -805,14 +1132,27 @@
         team: draft.teamName || bookingTeam,
         teamLevel: "中等",
         jerseyColor: "白色",
+        playerCount: String(draft.pitchCapacity || ""),
+        team2: "",
+        team2Level: "中等",
+        team2JerseyColor: "白色",
+        team2PlayerCount: String(draft.pitchCapacity || ""),
+        team2ContactName: "",
+        team2ContactPhone: "",
         note: "",
       };
       beverageSelection = {};
     }
     const cart = beverageCart(state);
     const grandTotal = Number(draft.amount) + cart.amount;
+    const joinedHalf = Boolean(draft.opponents?.length);
     screen.innerHTML = `
       <div class="screen-content screen-content--with-sticky screen-content--flush">
+        <div class="confirm-stepbar" aria-label="订单进度">
+          <span class="is-done"><i>1</i>场次已选</span>
+          <span class="is-active"><i>2</i>球队信息</span>
+          <span><i>3</i>提交支付</span>
+        </div>
         <article class="ticket-card">
           <div class="ticket-card__main">
             <div class="ticket-card__eyebrow">
@@ -824,6 +1164,49 @@
               <div><span>开球时间</span><strong>${times[0]}—${draft.endTime || PitchStore.endTimeFor(times[0], 2)}</strong></div>
               <div><span>预约日期</span><strong>${PitchStore.shortDate(draft.date)} ${PitchStore.weekday(draft.date)}</strong></div>
               <div><span>球队人数</span><strong>${draft.pitchCapacity || "-"} 人 / 队</strong></div>
+            </div>
+            ${
+              joinedHalf
+                ? `<div class="confirm-fixed-price">
+                    <span>该时段已有球队，剩余半场可加入</span>
+                    <strong>${PitchStore.money(draft.halfPrice || draft.amount)}</strong>
+                  </div>`
+                : `<div class="confirm-mode-choice" role="group" aria-label="选择半场或全场">
+                    <button class="${draft.mode === "half" ? "is-active" : ""}" type="button" data-action="confirm-booking-mode" data-mode="half" aria-pressed="${draft.mode === "half"}">
+                      <span>定半场 <small>1 支球队</small></span>
+                      <strong>${PitchStore.money(draft.halfPrice || draft.amount)}</strong>
+                    </button>
+                    <button class="${draft.mode === "full" ? "is-active" : ""}" type="button" data-action="confirm-booking-mode" data-mode="full" aria-pressed="${draft.mode === "full"}">
+                      <span>定全场 <small>2 支球队</small></span>
+                      <strong>${PitchStore.money(draft.fullPrice || draft.amount)}</strong>
+                    </button>
+                  </div>`
+            }
+            <div class="ticket-matchup">
+              <div class="ticket-matchup__team">
+                <span>${draft.mode === "full" ? "主队" : "我方球队"}</span>
+                <strong id="confirm-team-preview">${escapeHTML(confirmFormState.team || draft.teamName || "待填写")}</strong>
+                <small id="confirm-team-meta">${escapeHTML(confirmFormState.teamLevel)} · ${escapeHTML(confirmFormState.jerseyColor)}球衣</small>
+              </div>
+              <span class="ticket-matchup__vs">VS</span>
+              <div class="ticket-matchup__team ticket-matchup__team--opponent">
+                ${
+                  draft.mode === "full"
+                    ? `<span>客队</span>
+                       <strong id="confirm-team2-preview">${escapeHTML(confirmFormState.team2 || "待填写")}</strong>
+                       <small id="confirm-team2-meta">${escapeHTML(confirmFormState.team2Level)} · ${escapeHTML(confirmFormState.team2JerseyColor)}球衣</small>`
+                    : draft.opponents?.length
+                    ? draft.opponents
+                        .map(
+                          (team) => `
+                            <span>已约对手</span>
+                            <strong>${escapeHTML(team.teamName)}</strong>
+                            <small>${escapeHTML(team.teamLevel)} · ${escapeHTML(team.jerseyColor)}球衣</small>`
+                        )
+                        .join("")
+                    : `<span>对手球队</span><strong>等待约战</strong><small>提交后展示你的球队信息</small>`
+                }
+              </div>
             </div>
           </div>
           <div class="ticket-card__perforation"></div>
@@ -846,62 +1229,52 @@
                 <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required pattern="1[3-9][0-9]{9}" maxlength="11" data-confirm-field="phone" value="${escapeHTML(confirmFormState.phone)}" placeholder="用于接收入场信息" />
               </label>
             </div>
-            <div class="field-grid" style="margin-top:13px">
-              <label class="field">
-                <span>球队名称</span>
-                <input name="team" maxlength="24" required data-confirm-field="team" value="${escapeHTML(confirmFormState.team)}" placeholder="例如：白鹭 FC" />
-              </label>
-            </div>
           </section>
 
-          <section class="form-section team-profile-section">
-            <div class="form-title-row">
-              <div>
-                <h3>球队资料</h3>
-                <p>用于约战匹配和现场核对</p>
-              </div>
-              <span>下一场展示</span>
-            </div>
-            <fieldset class="choice-fieldset">
-              <legend>球队水平</legend>
-              <div class="choice-row">
-                ${[
-                  ["娱乐", "轻松约球"],
-                  ["中等", "稳定配合"],
-                  ["强队", "对抗强度高"],
-                ]
-                  .map(
-                    ([value, hint]) => `
-                      <label class="choice-chip">
-                        <input type="radio" name="teamLevel" value="${value}" ${confirmFormState.teamLevel === value ? "checked" : ""} required />
-                        <span><strong>${value}</strong><small>${hint}</small></span>
-                      </label>`
-                  )
-                  .join("")}
-              </div>
-            </fieldset>
-            <fieldset class="choice-fieldset">
-              <legend>球衣颜色</legend>
-              <div class="jersey-row">
-                ${[
-                  ["白色", "#f8f7f0"],
-                  ["黑色", "#1b2520"],
-                  ["绿色", "#2f7d56"],
-                  ["红色", "#d94b43"],
-                  ["蓝色", "#3f6fba"],
-                  ["黄色", "#e9c447"],
-                ]
-                  .map(
-                    ([value, color]) => `
-                      <label class="jersey-choice" title="${value}">
-                        <input type="radio" name="jerseyColor" value="${value}" ${confirmFormState.jerseyColor === value ? "checked" : ""} required />
-                        <span class="jersey-choice__swatch" style="--jersey:${color}"></span>
-                        <small>${value}</small>
-                      </label>`
-                  )
-                  .join("")}
-              </div>
-            </fieldset>
+          ${teamProfileSectionMarkup({
+            title: draft.mode === "full" ? "主队信息" : "我方球队",
+            description:
+              draft.mode === "full"
+                ? "主队资料会显示在满场场次中"
+                : joinedHalf
+                  ? "填写资料后加入该半场约战"
+                  : "用于约战匹配和现场核对",
+            badge: draft.mode === "full" ? "主队" : joinedHalf ? "加入约战" : "本场展示",
+            nameField: "team",
+            levelField: "teamLevel",
+            jerseyField: "jerseyColor",
+            playerField: "playerCount",
+            teamName: confirmFormState.team,
+            playerCount: confirmFormState.playerCount,
+            level: confirmFormState.teamLevel,
+            jersey: confirmFormState.jerseyColor,
+          })}
+
+          ${
+            draft.mode === "full"
+              ? teamProfileSectionMarkup({
+                  sectionClass: "team-profile-section--away",
+                  title: "客队信息",
+                  description: "填写第二支球队，提交后显示为满场双方",
+                  badge: "客队",
+                  nameField: "team2",
+                  levelField: "team2Level",
+                  jerseyField: "team2JerseyColor",
+                  playerField: "team2PlayerCount",
+                  teamName: confirmFormState.team2,
+                  playerCount: confirmFormState.team2PlayerCount,
+                  level: confirmFormState.team2Level,
+                  jersey: confirmFormState.team2JerseyColor,
+                  showContact: true,
+                  contactName: confirmFormState.team2ContactName,
+                  contactPhone: confirmFormState.team2ContactPhone,
+                  contactNameField: "team2ContactName",
+                  contactPhoneField: "team2ContactPhone",
+                })
+              : ""
+          }
+
+          <section class="form-section">
             <label class="field">
               <span>给场馆留言（选填）</span>
               <textarea name="note" maxlength="80" data-confirm-field="note" placeholder="例如：需要两套训练背心、18:30 到场">${escapeHTML(confirmFormState.note)}</textarea>
@@ -1246,6 +1619,7 @@
       refunded: "退款已处理，所选时段已释放",
       cancelled: "订单已取消，未产生费用",
     };
+    const teams = teamsForOrder(order);
 
     const actions =
       order.status === "pending"
@@ -1281,7 +1655,7 @@
           <div class="voucher-rule"></div>
           <div class="voucher-bottom">
             <div>
-              <div class="voucher-info"><span>预订人</span><strong>${escapeHTML(order.customer.name)} · ${escapeHTML(order.customer.team || "个人预约")}</strong></div>
+              <div class="voucher-info"><span>预订人</span><strong>${escapeHTML(order.customer.name)} · ${escapeHTML(teams.map((team) => team.name).join(" & ") || "个人预约")}</strong></div>
               <div class="voucher-info"><span>订单号</span><strong>${escapeHTML(order.orderNo)}</strong></div>
             </div>
             <div class="qr-code" role="img" aria-label="入场二维码示意">${qrMarkup(order.orderNo)}</div>
@@ -1294,8 +1668,20 @@
           <div class="detail-row"><span>预约时段</span><strong>${order.startTime}—${order.endTime}</strong></div>
           <div class="detail-row"><span>预订方式</span><strong>${modeLabel(order.mode)}</strong></div>
           <div class="detail-row"><span>联系人</span><strong>${escapeHTML(order.customer.name)} ${escapeHTML(order.customer.phone)}</strong></div>
-          <div class="detail-row"><span>球队水平</span><strong>${escapeHTML(order.customer.teamLevel || "未填写")}</strong></div>
-          <div class="detail-row"><span>球衣颜色</span><strong>${escapeHTML(order.customer.jerseyColor || "未填写")}</strong></div>
+          ${teams
+            .map(
+              (team, index) => `
+                <div class="detail-row">
+                  <span>${order.mode === "full" ? (index === 0 ? "主队" : "客队") : "我方球队"}</span>
+                  <strong>${escapeHTML(team.name)} · ${escapeHTML(team.level)} · ${escapeHTML(team.jerseyColor)}球衣</strong>
+                </div>
+                ${
+                  index === 1 && (team.contactName || team.contactPhone)
+                    ? `<div class="detail-row"><span>客队联系人</span><strong>${escapeHTML(team.contactName || "未填写")} ${escapeHTML(team.contactPhone || "")}</strong></div>`
+                    : ""
+                }`
+            )
+            .join("")}
           <div class="detail-row"><span>支付方式</span><strong>${escapeHTML(order.paymentMethod)}</strong></div>
           <div class="detail-row"><span>下单时间</span><strong>${PitchStore.formatDateTime(order.createdAt)}</strong></div>
           <div class="detail-row"><span>留言</span><strong>${escapeHTML(order.note || "无")}</strong></div>
@@ -1427,6 +1813,7 @@
     const state = PitchStore.load();
     const route = routeInfo();
     const previousScroll = screen.scrollTop;
+    document.querySelector(".phone-shell").dataset.route = route.path;
     renderHeader(route, state);
     renderNavigation(route);
 
@@ -1554,6 +1941,13 @@
         team: formData.get("team"),
         teamLevel: formData.get("teamLevel"),
         jerseyColor: formData.get("jerseyColor"),
+        playerCount: formData.get("playerCount"),
+        team2: formData.get("team2"),
+        team2Level: formData.get("team2Level"),
+        team2JerseyColor: formData.get("team2JerseyColor"),
+        team2PlayerCount: formData.get("team2PlayerCount"),
+        team2ContactName: formData.get("team2ContactName"),
+        team2ContactPhone: formData.get("team2ContactPhone"),
         note: formData.get("note"),
         times: draft.times,
         beverages: beveragePayload(),
@@ -1627,6 +2021,25 @@
       navigate("booking", { date: target.dataset.date });
       return;
     }
+    if (action === "prebook-session") {
+      bookingSelection = {
+        date: target.dataset.date,
+        pitchId: target.dataset.pitch,
+        times: [target.dataset.time],
+      };
+      bookingMode = "half";
+      bookingTeam = "";
+      const draft = draftFromSelection(PitchStore.load());
+      if (!draft) {
+        toast("该场次当前不可预订", "error");
+        return;
+      }
+      confirmDraftSignature = "";
+      beverageSelection = {};
+      writeDraft(draft);
+      navigate("confirm");
+      return;
+    }
     if (action === "booking-mode") {
       bookingMode = target.dataset.mode === "full" ? "full" : "half";
       const selectedSlot = bookingSelection.times.length
@@ -1688,6 +2101,26 @@
       beverageSelection = {};
       writeDraft(draft);
       navigate("confirm");
+      return;
+    }
+    if (action === "confirm-booking-mode") {
+      const draft = readDraft();
+      if (!draft) return;
+      const mode = target.dataset.mode === "full" ? "full" : "half";
+      const slot = PitchStore.load().schedule[draft.date]?.[draft.pitchId]?.[draft.times[0]];
+      if (!slot) {
+        toast("所选场次已失效，请重新选择", "error");
+        return;
+      }
+      if (mode === "full" && PitchStore.occupiedUnits(slot) > 0) {
+        toast("该场次只剩半场，无法选择全场", "error");
+        return;
+      }
+      draft.mode = mode;
+      draft.amount = Number(mode === "half" ? slot.halfPrice : slot.fullPrice);
+      writeDraft(draft);
+      confirmDraftSignature = `${draft.date}|${draft.pitchId}|${draft.times.join(",")}`;
+      render();
       return;
     }
     if (action === "order-filter") {
@@ -1819,7 +2252,29 @@
       return;
     }
     const field = event.target.dataset.confirmField;
-    if (field) confirmFormState[field] = event.target.value;
+    if (field) {
+      confirmFormState[field] = event.target.value;
+      if (field === "team") {
+        const preview = document.getElementById("confirm-team-preview");
+        if (preview) preview.textContent = event.target.value || "待填写";
+      }
+      if (field === "team2") {
+        const preview = document.getElementById("confirm-team2-preview");
+        if (preview) preview.textContent = event.target.value || "待填写";
+      }
+      if (field === "teamLevel" || field === "jerseyColor") {
+        const preview = document.getElementById("confirm-team-meta");
+        if (preview) {
+          preview.textContent = `${confirmFormState.teamLevel} · ${confirmFormState.jerseyColor}球衣`;
+        }
+      }
+      if (field === "team2Level" || field === "team2JerseyColor") {
+        const preview = document.getElementById("confirm-team2-meta");
+        if (preview) {
+          preview.textContent = `${confirmFormState.team2Level} · ${confirmFormState.team2JerseyColor}球衣`;
+        }
+      }
+    }
   });
 
   screen.addEventListener("keydown", (event) => {

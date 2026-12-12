@@ -67,41 +67,45 @@ async function expectText(page, text, options = {}) {
   });
 
   await userPage.getByRole("button", { name: "查看空场" }).click();
-  await expectText(userPage, "选择场次");
+  await expectText(userPage, "等你开球");
   assert.equal(await userPage.locator(".filter-chip").count(), 0);
-  await userPage.locator("#booking-team-input").fill("自动验收 FC");
-  await userPage.locator('.court-map__court[data-pitch="B2"]').click();
-  await expectText(userPage, "B2 · 七人制", { exact: true });
-  assert.equal(
-    await userPage.locator('.court-map__court[data-pitch="B2"]').getAttribute("aria-pressed"),
-    "true"
-  );
-  await userPage.getByRole("button", { name: /定全场/ }).click();
-  const firstSlot = userPage.locator(".match-card:not([disabled])").first();
-  const firstSlotPrice = await firstSlot.locator(".match-card__price strong").innerText();
-  assert.match(firstSlotPrice, /^¥(600|700)$/);
-  await firstSlot.click();
-  const confirmButton = userPage.getByRole("button", { name: "去确认" });
-  await confirmButton.waitFor();
-  assert.equal(await confirmButton.isEnabled(), true);
+  assert.equal(await userPage.locator(".pitch-board-card").count(), 11);
+  assert.ok((await userPage.locator(".pitch-slot-row.is-join").count()) > 0);
+  assert.ok((await userPage.locator(".pitch-slot-row.is-full").count()) > 0);
   await userPage.screenshot({
     path: path.join(screenshotDir, "03-user-booking.png"),
     fullPage: true,
   });
-
-  await confirmButton.click();
+  await userPage.locator(".pitch-slot-row.is-join button[data-action='prebook-session']").first().click();
+  await expectText(userPage, "该时段已有球队，剩余半场可加入");
+  assert.equal(await userPage.locator(".confirm-mode-choice").count(), 0);
+  assert.equal(await userPage.locator(".confirm-fixed-price").count(), 1);
+  assert.equal(await userPage.locator('input[name="team2"]').count(), 0);
+  await userPage.getByRole("button", { name: "返回" }).click();
+  await expectText(userPage, "等你开球");
+  await userPage.locator(".pitch-slot-row.is-open button").first().click();
   await expectText(userPage, "预订人信息");
+  await userPage.locator('input[name="team"]').fill("自动验收 FC");
   assert.equal(await userPage.locator(".addon-item").count(), 1);
   assert.equal(await userPage.getByText("冰红茶", { exact: true }).count(), 0);
   assert.equal(await userPage.getByRole("button", { name: /减少矿泉水瓶装数量/ }).count(), 0);
-  await userPage.getByText("强队", { exact: true }).click();
-  await userPage.getByText("蓝色", { exact: true }).click();
+  const fullMode = userPage.locator('.confirm-mode-choice button[data-mode="full"]');
+  const fullPrice = Number((await fullMode.locator("strong").innerText()).replace(/[^\d]/g, ""));
+  assert.ok(fullPrice === 600 || fullPrice === 700);
+  await fullMode.click();
+  await userPage.locator('input[name="team2"]').fill("自动验收客队");
+  const primaryTeam = userPage.locator(".team-profile-section").filter({ hasText: "主队信息" });
+  const awayTeam = userPage.locator(".team-profile-section--away");
+  await primaryTeam.getByText("强队", { exact: true }).click();
+  await primaryTeam.getByText("蓝色", { exact: true }).click();
+  await awayTeam.getByText("中等", { exact: true }).click();
+  await awayTeam.getByText("红色", { exact: true }).click();
   await userPage.locator('textarea[name="note"]').fill("确认双端数据同步");
   await userPage
     .locator('[data-action="beverage-inc"][data-id="BEV-WATER"][data-unit="box"]')
     .click();
   const updatedTotal = await userPage.locator("#confirm-grand-total").innerText();
-  assert.match(updatedTotal, /^¥(620|720)$/);
+  assert.equal(updatedTotal, `¥${fullPrice + 20}`);
   await userPage.screenshot({
     path: path.join(screenshotDir, "04-user-confirm.png"),
     fullPage: true,
@@ -120,8 +124,8 @@ async function expectText(page, text, options = {}) {
   await expectText(userPage, "饮品加购", { exact: true });
   await expectText(userPage, "矿泉水 · 1箱（24瓶）", { exact: true });
   await expectText(userPage, "全场 · 2 支球队", { exact: true });
-  await expectText(userPage, "强队", { exact: true });
-  await expectText(userPage, "蓝色", { exact: true });
+  await expectText(userPage, "自动验收 FC · 强队 · 蓝色球衣");
+  await expectText(userPage, "自动验收客队 · 中等 · 红色球衣");
   const orderNo = await userPage
     .locator(".voucher-info")
     .nth(1)
@@ -193,11 +197,10 @@ async function expectText(page, text, options = {}) {
     location.reload();
   }, changedSlot);
   const syncedSlot = userPage.locator(
-    `.match-card[data-date="${changedSlot.date}"][data-pitch="${changedSlot.pitch}"][data-time="${changedSlot.time}"]`
+    `.pitch-slot-row[data-date="${changedSlot.date}"][data-pitch="${changedSlot.pitch}"][data-time="${changedSlot.time}"]`
   );
   await syncedSlot.waitFor();
-  assert.equal(await syncedSlot.isDisabled(), true);
-  assert.match(await syncedSlot.innerText(), /维护关闭/);
+  assert.match(await syncedSlot.innerText(), /场次关闭/);
 
   await adminPage.getByRole("button", { name: "订单管理" }).click();
   await adminPage.locator("#order-search").fill("");

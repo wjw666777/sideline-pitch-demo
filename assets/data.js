@@ -1,6 +1,6 @@
 (function () {
   const STORAGE_KEY = "sideline_pitch_demo_v1";
-  const VERSION = 8;
+  const VERSION = 14;
   const SESSIONS = {
     weekday: [
       { start: "17:00", end: "19:00", fullPrice: 600, halfPrice: 300 },
@@ -143,17 +143,17 @@
     };
 
     const pitchDefinitions = [
-      ["A1", "A", "1-1", "vertical"],
-      ["A2", "A", "1-2", "vertical"],
-      ["A3", "A", "1-3", "vertical"],
-      ["A4", "A", "1-4", "vertical"],
+      ["A1", "A", "1-1", "horizontal"],
+      ["A2", "A", "1-2", "horizontal"],
+      ["A3", "A", "1-3", "horizontal"],
+      ["A4", "A", "1-4", "horizontal"],
       ["B1", "B", "2号场", "horizontal"],
       ["B2", "B", "3号场", "horizontal"],
       ["B3", "B", "4号场", "horizontal"],
-      ["C1", "C", "5-1", "horizontal"],
-      ["C2", "C", "5-2", "horizontal"],
-      ["C3", "C", "5-3", "horizontal"],
-      ["C4", "C", "5-4", "horizontal"],
+      ["C1", "C", "5-1", "vertical"],
+      ["C2", "C", "5-2", "vertical"],
+      ["C3", "C", "5-3", "vertical"],
+      ["C4", "C", "5-4", "vertical"],
     ];
     const pitches = pitchDefinitions.map(([id, zone, sourceLabel, orientation]) => ({
       id,
@@ -255,6 +255,26 @@
 
       const mode = config.mode === "half" ? "half" : "full";
       const amount = mode === "half" ? session.halfPrice : session.fullPrice;
+      const teams = [
+        {
+          name: config.team,
+          level: config.teamLevel,
+          jerseyColor: config.jerseyColor,
+          playerCount: 14,
+          contactName: config.name,
+          contactPhone: config.phone,
+        },
+      ];
+      if (mode === "full") {
+        teams.push({
+          name: config.team2 || "对手待定",
+          level: config.team2Level || "中等",
+          jerseyColor: config.team2JerseyColor || "白色",
+          playerCount: 14,
+          contactName: config.team2ContactName || "",
+          contactPhone: config.team2ContactPhone || "",
+        });
+      }
       const order = {
         id: `D${config.date.replaceAll("-", "")}${pad(index + 1)}`,
         orderNo: `SID${config.date.replaceAll("-", "")}${String(2601 + index)}`,
@@ -272,12 +292,13 @@
         beverages: [],
         amount,
         status: config.status,
+        teams,
         customer: {
           name: config.name,
           phone: config.phone,
-          team: config.team,
-          teamLevel: config.teamLevel,
-          jerseyColor: config.jerseyColor,
+          team: teams.map((team) => team.name).join(" & "),
+          teamLevel: teams[0].level,
+          jerseyColor: teams[0].jerseyColor,
         },
         paymentMethod: "微信支付",
         createdAt: config.createdAt || new Date().toISOString(),
@@ -318,8 +339,11 @@
         name: "许清和",
         phone: "13957683412",
         team: "运河联队",
+        team2: "海之星",
         teamLevel: "娱乐",
+        team2Level: "强队",
         jerseyColor: "蓝色",
+        team2JerseyColor: "白色",
         createdAt: new Date(Date.now() - 8 * 60 * 1000).toISOString(),
       },
       {
@@ -357,8 +381,11 @@
         name: "方洲",
         phone: "13800138000",
         team: "白鹭 FC",
+        team2: "海之星",
         teamLevel: "强队",
+        team2Level: "强队",
         jerseyColor: "白色",
+        team2JerseyColor: "蓝色",
         note: "队员临时出差，申请退款",
         createdAt: new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString(),
       },
@@ -392,6 +419,73 @@
     ]
       .map(seedOrder)
       .filter(Boolean);
+
+    const demoTeams = [
+      ["海之星", "强队", "蓝色"],
+      ["德宁", "中等", "红色"],
+      ["临高", "娱乐", "黄色"],
+      ["猎豹", "中等", "黑色"],
+      ["飓风", "强队", "白色"],
+      ["烽火", "强队", "红色"],
+      ["铁牛", "娱乐", "蓝色"],
+      ["南星", "中等", "绿色"],
+      ["老男孩", "娱乐", "白色"],
+      ["飞鹰", "中等", "黑色"],
+      ["城南联队", "中等", "黄色"],
+      ["星河", "强队", "蓝色"],
+      ["白鹭 FC", "强队", "白色"],
+      ["琼山星期六", "中等", "绿色"],
+    ];
+
+    Object.entries(schedule).forEach(([key, pitchSchedule]) => {
+      const daySeed = Number(key.slice(-2));
+      Object.entries(pitchSchedule).forEach(([pitchId, slots]) => {
+        const pitchIndex = pitches.findIndex((pitch) => pitch.id === pitchId);
+        Object.values(slots).forEach((slot, sessionIndex) => {
+          if (slot.status === "closed" || (slot.bookings || []).length) return;
+          const pattern = (daySeed + pitchIndex * 2 + sessionIndex) % 4;
+          if (pattern === 3) return;
+          const first = demoTeams[(daySeed + pitchIndex + sessionIndex) % demoTeams.length];
+          if (pattern === 0) {
+            slot.bookings = [
+              {
+                orderId: `DEMO-${key}-${pitchId}-${sessionIndex}-1`,
+                mode: "half",
+                status: "booked",
+                teamName: first[0],
+                teamLevel: first[1],
+                jerseyColor: first[2],
+                phone: "",
+              },
+            ];
+          } else {
+            const second =
+              demoTeams[(daySeed + pitchIndex + sessionIndex + 5) % demoTeams.length];
+            slot.bookings = [
+              {
+                orderId: `DEMO-${key}-${pitchId}-${sessionIndex}-1`,
+                mode: "half",
+                status: "booked",
+                teamName: first[0],
+                teamLevel: first[1],
+                jerseyColor: first[2],
+                phone: "",
+              },
+              {
+                orderId: `DEMO-${key}-${pitchId}-${sessionIndex}-2`,
+                mode: "half",
+                status: "booked",
+                teamName: second[0],
+                teamLevel: second[1],
+                jerseyColor: second[2],
+                phone: "",
+              },
+            ];
+          }
+          refreshSlotStatus(slot);
+        });
+      });
+    });
 
     return {
       version: VERSION,
@@ -580,9 +674,12 @@
           orderId: order.id,
           mode: order.mode || "full",
           status: order.status === "pending" ? "held" : "booked",
-          teamName: order.customer?.team || "",
-          teamLevel: order.customer?.teamLevel || "",
-          jerseyColor: order.customer?.jerseyColor || "",
+          teamName: order.teams?.[0]?.name || order.customer?.team || "",
+          teamLevel: order.teams?.[0]?.level || order.customer?.teamLevel || "",
+          jerseyColor: order.teams?.[0]?.jerseyColor || order.customer?.jerseyColor || "",
+          opponentTeamName: order.teams?.[1]?.name || "",
+          opponentTeamLevel: order.teams?.[1]?.level || "",
+          opponentJerseyColor: order.teams?.[1]?.jerseyColor || "",
           phone: order.customer?.phone || "",
         });
         refreshSlotStatus(slot);
@@ -655,6 +752,29 @@
       const amount = courtAmount + beverageCart.amount;
       const teamName = String(payload.team || "").trim();
       if (!teamName) throw new Error("请填写球队名称");
+      const teams = [
+        {
+          name: teamName,
+          level: String(payload.teamLevel || "中等").trim(),
+          jerseyColor: String(payload.jerseyColor || "白色").trim(),
+          playerCount: Math.max(Number(payload.playerCount || 0), 0),
+          contactName: String(payload.name || "").trim(),
+          contactPhone: String(payload.phone || "").trim(),
+        },
+      ];
+      if (mode === "full") {
+        const opponentName = String(payload.team2 || "").trim();
+        if (!opponentName) throw new Error("全场预订请填写第二支球队名称");
+        if (opponentName === teamName) throw new Error("主队和客队名称不能相同");
+        teams.push({
+          name: opponentName,
+          level: String(payload.team2Level || "中等").trim(),
+          jerseyColor: String(payload.team2JerseyColor || "白色").trim(),
+          playerCount: Math.max(Number(payload.team2PlayerCount || 0), 0),
+          contactName: String(payload.team2ContactName || "").trim(),
+          contactPhone: String(payload.team2ContactPhone || "").trim(),
+        });
+      }
       const order = {
         id,
         orderNo: `SID${id.slice(1)}`,
@@ -672,12 +792,13 @@
         beverages: beverageCart.lines,
         amount,
         status: "pending",
+        teams,
         customer: {
           name: String(payload.name || "").trim(),
           phone: String(payload.phone || "").trim(),
-          team: teamName,
-          teamLevel: String(payload.teamLevel || "中等").trim(),
-          jerseyColor: String(payload.jerseyColor || "白色").trim(),
+          team: teams.map((team) => team.name).join(" & "),
+          teamLevel: teams[0].level,
+          jerseyColor: teams[0].jerseyColor,
         },
         paymentMethod: "微信支付",
         createdAt: new Date().toISOString(),

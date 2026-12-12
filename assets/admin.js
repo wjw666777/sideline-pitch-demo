@@ -106,6 +106,35 @@
     return mode === "full" ? "全场 · 2 队" : "半场 · 1 队";
   }
 
+  function teamsForOrder(order) {
+    if (order.teams?.length) return order.teams;
+    const teams = [
+      {
+        name: order.customer?.team || "个人预约",
+        level: order.customer?.teamLevel || "未填写",
+        jerseyColor: order.customer?.jerseyColor || "未填写",
+        contactName: order.customer?.name || "",
+        contactPhone: order.customer?.phone || "",
+      },
+    ];
+    if (order.mode === "full") {
+      teams.push({
+        name: "对手待定",
+        level: "待确认",
+        jerseyColor: "待确认",
+        contactName: "",
+        contactPhone: "",
+      });
+    }
+    return teams;
+  }
+
+  function orderTeamNames(order) {
+    return teamsForOrder(order)
+      .map((team) => team.name)
+      .join(" & ");
+  }
+
   function todayLabel() {
     const now = new Date();
     const weekday = PitchStore.weekday(PitchStore.dateKey(now));
@@ -388,7 +417,7 @@
                         (order) => `
                           <button class="session-row" type="button" data-admin-action="view-order" data-order="${order.id}" style="border-left:0;border-right:0;border-top:0;background:transparent;text-align:left;cursor:pointer">
                             <span class="session-time"><strong>${order.startTime}</strong><span>— ${order.endTime}</span></span>
-                            <span class="session-info"><strong>${escapeHTML(order.customer.team || order.customer.name)}</strong><span>${escapeHTML(order.pitchName)} · ${escapeHTML(order.customer.name)}</span></span>
+                            <span class="session-info"><strong>${escapeHTML(orderTeamNames(order) || order.customer.name)}</strong><span>${escapeHTML(order.pitchName)} · ${escapeHTML(order.customer.name)}</span></span>
                             <span class="session-tag">${statusLabel(order.status)}</span>
                           </button>`
                       )
@@ -509,7 +538,7 @@
                               <td>
                                 <div class="customer-cell">
                                   <span class="table-avatar">${escapeHTML(order.customer.name.slice(0, 1))}</span>
-                                  <div><strong>${escapeHTML(order.customer.name)}</strong><span>${escapeHTML(order.customer.team || "个人预约")}</span></div>
+                                  <div><strong>${escapeHTML(order.customer.name)}</strong><span>${escapeHTML(orderTeamNames(order) || "个人预约")}</span></div>
                                 </div>
                               </td>
                               <td><span class="table-primary">${escapeHTML(order.pitchName)}</span><div class="table-muted">${escapeHTML(order.customer.phone)}</div></td>
@@ -1057,7 +1086,7 @@
                 <p>${PitchStore.shortDate(order.date)} ${PitchStore.weekday(order.date)} · ${order.startTime}—${order.endTime}</p>
                 <div class="drawer-ticket__meta">
                   <div><span>预约人</span><strong>${escapeHTML(order.customer.name)}</strong></div>
-                  <div><span>球队</span><strong>${escapeHTML(order.customer.team || "个人预约")}</strong></div>
+                  <div><span>球队</span><strong>${escapeHTML(orderTeamNames(order) || "个人预约")}</strong></div>
                   <div><span>预订方式</span><strong>${modeLabel(order.mode)}</strong></div>
                 </div>
               </div>
@@ -1073,8 +1102,20 @@
               <div class="detail-list__row"><span>支付方式</span><strong>${escapeHTML(order.paymentMethod)}</strong></div>
               <div class="detail-list__row"><span>订单来源</span><strong>${escapeHTML(order.source)}</strong></div>
               <div class="detail-list__row"><span>预约时段</span><strong>${order.times.join(" / ")}</strong></div>
-              <div class="detail-list__row"><span>球队水平</span><strong>${escapeHTML(order.customer.teamLevel || "未填写")}</strong></div>
-              <div class="detail-list__row"><span>球衣颜色</span><strong>${escapeHTML(order.customer.jerseyColor || "未填写")}</strong></div>
+              ${teamsForOrder(order)
+                .map(
+                  (team, index) => `
+                    <div class="detail-list__row">
+                      <span>${order.mode === "full" ? (index === 0 ? "主队" : "客队") : "我方球队"}</span>
+                      <strong>${escapeHTML(team.name)} · ${escapeHTML(team.level)} · ${escapeHTML(team.jerseyColor)}球衣</strong>
+                    </div>
+                    ${
+                      index === 1 && (team.contactName || team.contactPhone)
+                        ? `<div class="detail-list__row"><span>客队联系人</span><strong>${escapeHTML(team.contactName || "未填写")} ${escapeHTML(team.contactPhone || "")}</strong></div>`
+                        : ""
+                    }`
+                )
+                .join("")}
               <div class="detail-list__row"><span>用户留言</span><strong>${escapeHTML(order.note || "无")}</strong></div>
             </section>
             ${
