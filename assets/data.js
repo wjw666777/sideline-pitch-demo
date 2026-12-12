@@ -1,22 +1,19 @@
 (function () {
   const STORAGE_KEY = "sideline_pitch_demo_v1";
-  const VERSION = 7;
-  const HOURS = [
-    "08:00",
-    "09:00",
-    "10:00",
-    "11:00",
-    "12:00",
-    "13:00",
-    "14:00",
-    "15:00",
-    "16:00",
-    "17:00",
-    "18:00",
-    "19:00",
-    "20:00",
-    "21:00",
-  ];
+  const VERSION = 8;
+  const SESSIONS = {
+    weekday: [
+      { start: "17:00", end: "19:00", fullPrice: 600, halfPrice: 300 },
+      { start: "19:00", end: "21:00", fullPrice: 700, halfPrice: 350 },
+      { start: "21:00", end: "23:00", fullPrice: 600, halfPrice: 300 },
+    ],
+    weekend: [
+      { start: "16:00", end: "18:00", fullPrice: 600, halfPrice: 300 },
+      { start: "18:00", end: "20:00", fullPrice: 700, halfPrice: 350 },
+      { start: "20:00", end: "22:00", fullPrice: 700, halfPrice: 350 },
+    ],
+  };
+  const SESSION_STARTS = ["16:00", "17:00", "18:00", "19:00", "20:00", "21:00"];
 
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
@@ -64,6 +61,15 @@
     return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][parseDate(key).getDay()];
   }
 
+  function sessionsForDate(key) {
+    const day = parseDate(key).getDay();
+    return clone([0, 6].includes(day) ? SESSIONS.weekend : SESSIONS.weekday);
+  }
+
+  function sessionForDate(key, start) {
+    return sessionsForDate(key).find((session) => session.start === start) || null;
+  }
+
   function relativeDate(key) {
     const today = dateKey(new Date());
     const tomorrow = dateKey(addDays(new Date(), 1));
@@ -85,22 +91,24 @@
       const current = addDays(start, dayIndex);
       const key = dateKey(current);
       schedule[key] = {};
-      const weekend = current.getDay() === 0 || current.getDay() === 6;
+      const sessions = sessionsForDate(key);
 
       pitches.forEach((pitch, pitchIndex) => {
         schedule[key][pitch.id] = {};
-        HOURS.forEach((time, timeIndex) => {
-          const hour = Number(time.slice(0, 2));
-          const evening = hour >= 18;
-          const seed = (dayIndex * 17 + pitchIndex * 11 + timeIndex * 7) % 13;
+        sessions.forEach((session, sessionIndex) => {
+          const seed = (dayIndex * 17 + pitchIndex * 11 + sessionIndex * 7) % 13;
           let status = "available";
           if (seed === 0 && dayIndex > 1) status = "closed";
-          if (seed === 2 || seed === 5 || seed === 8) status = "booked";
-          const price = pitch.basePrice + (evening ? 100 : 0) + (weekend ? 40 : 0);
 
-          schedule[key][pitch.id][time] = {
+          schedule[key][pitch.id][session.start] = {
             status,
-            price,
+            price: session.fullPrice,
+            fullPrice: session.fullPrice,
+            halfPrice: session.halfPrice,
+            startTime: session.start,
+            endTime: session.end,
+            durationHours: 2,
+            bookings: [],
             orderId: null,
             note: status === "closed" ? "场地维护" : "",
           };
@@ -153,7 +161,7 @@
       shortName: id,
       type: "7人制",
       surface: "FIFA认证人造草",
-      basePrice: 420,
+      basePrice: 600,
       capacity: 14,
       status: "active",
       area: "50m × 30m",
@@ -229,83 +237,47 @@
         name: "矿泉水",
         category: "饮用水",
         mark: "水",
-        bottlePrice: 3,
-        boxPrice: 60,
+        bottlePrice: 0,
+        boxPrice: 20,
         unitsPerBox: 24,
         stock: 480,
+        image: "../assets/images/water-box.svg",
         active: true,
         pinned: true,
-      },
-      {
-        id: "BEV-SPORT",
-        name: "运动饮料",
-        category: "功能饮料",
-        mark: "能",
-        bottlePrice: 6,
-        boxPrice: 132,
-        unitsPerBox: 24,
-        stock: 288,
-        active: true,
-        pinned: true,
-      },
-      {
-        id: "BEV-COLA",
-        name: "可乐",
-        category: "碳酸饮料",
-        mark: "乐",
-        bottlePrice: 4,
-        boxPrice: 90,
-        unitsPerBox: 24,
-        stock: 240,
-        active: true,
-        pinned: true,
-      },
-      {
-        id: "BEV-TEA",
-        name: "冰红茶",
-        category: "茶饮料",
-        mark: "茶",
-        bottlePrice: 4,
-        boxPrice: 84,
-        unitsPerBox: 24,
-        stock: 192,
-        active: true,
-        pinned: false,
       },
     ];
 
     function seedOrder(config, index) {
       const pitch = pitches.find((item) => item.id === config.pitchId);
-      const slots = schedule[config.date]?.[config.pitchId];
-      if (!pitch || !slots) return null;
+      const session = sessionForDate(config.date, config.startTime);
+      const slot = schedule[config.date]?.[config.pitchId]?.[config.startTime];
+      if (!pitch || !session || !slot) return null;
 
-      const reserved = config.reserve !== false;
-      if (reserved) {
-        config.times.forEach((time) => {
-          if (slots[time]) {
-            slots[time].status = config.status === "refunded" ? "available" : "booked";
-            slots[time].orderId = `D${config.date.replaceAll("-", "")}${index + 1}`;
-          }
-        });
-      }
-
-      const amount = config.times.reduce((sum, time) => sum + (slots[time]?.price || pitch.basePrice), 0);
-      return {
+      const mode = config.mode === "half" ? "half" : "full";
+      const amount = mode === "half" ? session.halfPrice : session.fullPrice;
+      const order = {
         id: `D${config.date.replaceAll("-", "")}${pad(index + 1)}`,
         orderNo: `SID${config.date.replaceAll("-", "")}${String(2601 + index)}`,
         venueName: venue.name,
         pitchId: pitch.id,
         pitchName: pitch.name,
         date: config.date,
-        times: config.times,
-        startTime: config.times[0],
-        endTime: endTimeFor(config.times[0], config.times.length),
+        times: [config.startTime],
+        startTime: config.startTime,
+        endTime: session.end,
+        durationHours: 2,
+        mode,
+        courtAmount: amount,
+        beverageAmount: 0,
+        beverages: [],
         amount,
         status: config.status,
         customer: {
           name: config.name,
           phone: config.phone,
           team: config.team,
+          teamLevel: config.teamLevel,
+          jerseyColor: config.jerseyColor,
         },
         paymentMethod: "微信支付",
         createdAt: config.createdAt || new Date().toISOString(),
@@ -315,79 +287,105 @@
         note: config.note || "",
         source: config.source || "小程序",
       };
+      if (config.reserve !== false) {
+        if (slot.status === "closed") slot.status = "available";
+        reserveSlots({ schedule }, order);
+      }
+      return order;
     }
 
     const seededOrders = [
       {
         date: tomorrow,
         pitchId: "A1",
-        times: ["18:00", "19:00"],
+        startTime: sessionsForDate(tomorrow)[1].start,
+        mode: "half",
         status: "paid",
         name: "陈子昂",
         phone: "13611882205",
         team: "滨江星期六",
+        teamLevel: "中等",
+        jerseyColor: "绿色",
         note: "需要两套训练背心",
         createdAt: new Date(Date.now() - 23 * 60 * 1000).toISOString(),
       },
       {
         date: tomorrow,
         pitchId: "B2",
-        times: ["20:00"],
+        startTime: sessionsForDate(tomorrow)[2].start,
+        mode: "full",
         status: "pending",
         name: "许清和",
         phone: "13957683412",
         team: "运河联队",
+        teamLevel: "娱乐",
+        jerseyColor: "蓝色",
         createdAt: new Date(Date.now() - 8 * 60 * 1000).toISOString(),
       },
       {
         date: dayAfter,
         pitchId: "C1",
-        times: ["19:00", "20:00"],
+        startTime: sessionsForDate(dayAfter)[1].start,
+        mode: "half",
         status: "paid",
         name: "方洲",
         phone: "13800138000",
         team: "白鹭 FC",
+        teamLevel: "强队",
+        jerseyColor: "白色",
         createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
       },
       {
         date: today,
         pitchId: "A2",
-        times: ["17:00"],
+        startTime: sessionsForDate(today)[0].start,
+        mode: "half",
         status: "paid",
         name: "林向北",
         phone: "13788990021",
         team: "向北队",
+        teamLevel: "中等",
+        jerseyColor: "红色",
         createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
       },
       {
         date: threeDays,
         pitchId: "B1",
-        times: ["21:00"],
+        startTime: sessionsForDate(threeDays)[2].start,
+        mode: "full",
         status: "refunding",
         name: "方洲",
         phone: "13800138000",
         team: "白鹭 FC",
+        teamLevel: "强队",
+        jerseyColor: "白色",
         note: "队员临时出差，申请退款",
         createdAt: new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString(),
       },
       {
         date: yesterday,
         pitchId: "C1",
-        times: ["18:00", "19:00"],
+        startTime: sessionsForDate(yesterday)[1].start,
+        mode: "half",
         status: "completed",
         name: "方洲",
         phone: "13800138000",
         team: "白鹭 FC",
+        teamLevel: "强队",
+        jerseyColor: "白色",
         createdAt: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
       },
       {
         date: yesterday,
         pitchId: "A1",
-        times: ["20:00"],
+        startTime: sessionsForDate(yesterday)[2].start,
+        mode: "half",
         status: "cancelled",
         name: "方洲",
         phone: "13800138000",
         team: "白鹭 FC",
+        teamLevel: "强队",
+        jerseyColor: "白色",
         reserve: false,
         createdAt: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
       },
@@ -410,7 +408,7 @@
         refundHours: 12,
         autoCancelMinutes: 15,
         allowMultipleHours: true,
-        maxPinnedBeverages: 3,
+        maxPinnedBeverages: 1,
         servicePhone: "0898-6680 1888",
         announcement: "雨天取消可全额退款，开赛前 12 小时可申请退款。",
       },
@@ -512,7 +510,7 @@
     const merged = new Map();
     selections.forEach((line) => {
       const quantity = Math.floor(Number(line.quantity || 0));
-      if (!line.beverageId || !["bottle", "box"].includes(line.unit) || quantity <= 0) return;
+      if (!line.beverageId || line.unit !== "box" || quantity <= 0) return;
       const key = `${line.beverageId}:${line.unit}`;
       merged.set(key, (merged.get(key) || 0) + quantity);
     });
@@ -523,19 +521,20 @@
       const [beverageId, unit] = key.split(":");
       const beverage = findBeverage(state, beverageId);
       if (!beverage || !beverage.active) throw new Error("所选饮品已下架，请重新选择");
-      const bottleCount = quantity * (unit === "box" ? Number(beverage.unitsPerBox) : 1);
+      const bottleCount = quantity * Number(beverage.unitsPerBox);
       const totalRequested = (requestedByBeverage.get(beverageId) || 0) + bottleCount;
       if (totalRequested > Number(beverage.stock || 0)) {
         throw new Error(`${beverage.name} 库存不足，请调整数量`);
       }
       requestedByBeverage.set(beverageId, totalRequested);
-      const unitPrice = Number(unit === "box" ? beverage.boxPrice : beverage.bottlePrice);
+      const unitPrice = Number(beverage.boxPrice);
       lines.push({
         beverageId,
         name: beverage.name,
         mark: beverage.mark,
+        image: beverage.image || "",
         unit,
-        unitLabel: unit === "box" ? `箱（${beverage.unitsPerBox}瓶）` : "瓶",
+        unitLabel: `箱（${beverage.unitsPerBox}瓶）`,
         quantity,
         bottleCount,
         unitPrice,
@@ -566,10 +565,9 @@
   function releaseOrderSlots(state, order) {
     order.times.forEach((time) => {
       const slot = state.schedule[order.date]?.[order.pitchId]?.[time];
-      if (slot && (!slot.orderId || slot.orderId === order.id)) {
-        slot.status = "available";
-        slot.orderId = null;
-      }
+      if (!slot) return;
+      slot.bookings = (slot.bookings || []).filter((booking) => booking.orderId !== order.id);
+      refreshSlotStatus(slot);
     });
   }
 
@@ -577,10 +575,38 @@
     order.times.forEach((time) => {
       const slot = state.schedule[order.date]?.[order.pitchId]?.[time];
       if (slot) {
-        slot.status = order.status === "pending" ? "held" : "booked";
-        slot.orderId = order.id;
+        slot.bookings = (slot.bookings || []).filter((booking) => booking.orderId !== order.id);
+        slot.bookings.push({
+          orderId: order.id,
+          mode: order.mode || "full",
+          status: order.status === "pending" ? "held" : "booked",
+          teamName: order.customer?.team || "",
+          teamLevel: order.customer?.teamLevel || "",
+          jerseyColor: order.customer?.jerseyColor || "",
+          phone: order.customer?.phone || "",
+        });
+        refreshSlotStatus(slot);
       }
     });
+  }
+
+  function bookingUnits(booking) {
+    return booking?.mode === "full" ? 2 : 1;
+  }
+
+  function occupiedUnits(slot) {
+    return (slot?.bookings || []).reduce((sum, booking) => sum + bookingUnits(booking), 0);
+  }
+
+  function refreshSlotStatus(slot) {
+    if (!slot) return;
+    if (slot.status === "closed") {
+      slot.orderId = null;
+      return;
+    }
+    const used = occupiedUnits(slot);
+    slot.status = used >= 2 ? "booked" : used === 1 ? "partial" : "available";
+    slot.orderId = slot.bookings?.[0]?.orderId || null;
   }
 
   function getSlots(date, pitchId) {
@@ -597,7 +623,9 @@
       return selected > current;
     });
     return {
-      available: active.filter(([, slot]) => slot.status === "available").length,
+      available: active.filter(
+        ([, slot]) => slot.status !== "closed" && occupiedUnits(slot) < 2
+      ).length,
       total: active.length,
     };
   }
@@ -609,21 +637,24 @@
 
       const normalizedTimes = [...new Set(payload.times)].sort();
       if (!normalizedTimes.length) throw new Error("请先选择预约时段");
-      if (normalizedTimes.length > state.settings.maxDuration) {
-        throw new Error(`单次最多预约 ${state.settings.maxDuration} 小时`);
-      }
-
       const slots = state.schedule[payload.date]?.[payload.pitchId] || {};
-      const unavailable = normalizedTimes.find((time) => slots[time]?.status !== "available");
-      if (unavailable) throw new Error(`${unavailable} 场次刚刚被预订，请重新选择`);
+      const session = slots[normalizedTimes[0]];
+      if (normalizedTimes.length !== 1 || !session) throw new Error("请选择完整的场次");
+      if (session.status === "closed") throw new Error("该场次已关闭，请重新选择");
+      const mode = payload.mode === "half" ? "half" : "full";
+      const requestedUnits = mode === "full" ? 2 : 1;
+      if (occupiedUnits(session) + requestedUnits > 2) {
+        throw new Error(mode === "full" ? "该场次只剩半场，请切换后重试" : "该场次已订满");
+      }
+      const sessionRule = sessionForDate(payload.date, normalizedTimes[0]);
+      if (!sessionRule) throw new Error("该日期没有对应的预约场次");
 
       const id = orderId();
-      const courtAmount = normalizedTimes.reduce(
-        (sum, time) => sum + Number(slots[time].price || pitch.basePrice),
-        0
-      );
+      const courtAmount = mode === "half" ? sessionRule.halfPrice : sessionRule.fullPrice;
       const beverageCart = normalizeBeverageLines(state, payload.beverages || []);
       const amount = courtAmount + beverageCart.amount;
+      const teamName = String(payload.team || "").trim();
+      if (!teamName) throw new Error("请填写球队名称");
       const order = {
         id,
         orderNo: `SID${id.slice(1)}`,
@@ -633,7 +664,9 @@
         date: payload.date,
         times: normalizedTimes,
         startTime: normalizedTimes[0],
-        endTime: endTimeFor(normalizedTimes[0], normalizedTimes.length),
+        endTime: sessionRule.end,
+        durationHours: 2,
+        mode,
         courtAmount,
         beverageAmount: beverageCart.amount,
         beverages: beverageCart.lines,
@@ -642,7 +675,9 @@
         customer: {
           name: String(payload.name || "").trim(),
           phone: String(payload.phone || "").trim(),
-          team: String(payload.team || "").trim(),
+          team: teamName,
+          teamLevel: String(payload.teamLevel || "中等").trim(),
+          jerseyColor: String(payload.jerseyColor || "白色").trim(),
         },
         paymentMethod: "微信支付",
         createdAt: new Date().toISOString(),
@@ -726,11 +761,9 @@
     return mutate((state) => {
       const name = String(payload.name || "").trim();
       if (!name) throw new Error("请输入饮品名称");
-      const bottlePrice = Number(payload.bottlePrice);
       const boxPrice = Number(payload.boxPrice);
       const unitsPerBox = Math.floor(Number(payload.unitsPerBox));
       const stock = Math.floor(Number(payload.stock));
-      if (!Number.isFinite(bottlePrice) || bottlePrice < 0) throw new Error("瓶装价格不正确");
       if (!Number.isFinite(boxPrice) || boxPrice < 0) throw new Error("箱装价格不正确");
       if (!Number.isFinite(unitsPerBox) || unitsPerBox <= 0) throw new Error("每箱数量不正确");
       if (!Number.isFinite(stock) || stock < 0) throw new Error("库存数量不正确");
@@ -739,10 +772,11 @@
         name,
         category: String(payload.category || "其他饮品").trim(),
         mark: String(payload.mark || name.slice(0, 1)).trim().slice(0, 1),
-        bottlePrice,
+        bottlePrice: 0,
         boxPrice,
         unitsPerBox,
         stock,
+        image: String(payload.image || "").trim(),
         active: true,
       };
       state.beverages = state.beverages || [];
@@ -761,10 +795,11 @@
         name,
         category: String(payload.category || "其他饮品").trim(),
         mark: String(payload.mark || name.slice(0, 1)).trim().slice(0, 1),
-        bottlePrice: Math.max(Number(payload.bottlePrice || 0), 0),
+        bottlePrice: 0,
         boxPrice: Math.max(Number(payload.boxPrice || 0), 0),
         unitsPerBox: Math.max(Math.floor(Number(payload.unitsPerBox || 1)), 1),
         stock: Math.max(Math.floor(Number(payload.stock || 0)), 0),
+        image: String(payload.image || "").trim(),
       });
       return clone(beverage);
     });
@@ -787,7 +822,7 @@
       const pinnedCount = (state.beverages || []).filter(
         (item) => item.active && item.pinned
       ).length;
-      const limit = Math.max(Number(state.settings?.maxPinnedBeverages || 3), 1);
+      const limit = Math.max(Number(state.settings?.maxPinnedBeverages || 1), 1);
       if (!beverage.pinned && pinnedCount >= limit) {
         throw new Error(`最多只能置顶 ${limit} 种饮品`);
       }
@@ -800,7 +835,7 @@
     return mutate((state) => {
       const slot = state.schedule[date]?.[pitchId]?.[time];
       if (!slot) throw new Error("排期不存在");
-      if (slot.status === "booked" || slot.status === "held") {
+      if (occupiedUnits(slot) > 0) {
         throw new Error("已被预订的时段不能关闭");
       }
       if (slot.status === "closed") {
@@ -820,16 +855,6 @@
       if (!pitch) throw new Error("场地不存在");
       Object.assign(pitch, patch);
 
-      Object.keys(state.schedule).forEach((date) => {
-        Object.entries(state.schedule[date][id] || {}).forEach(([time, slot]) => {
-          const hour = Number(time.slice(0, 2));
-          const weekend = [0, 6].includes(parseDate(date).getDay());
-          if (slot.status === "available") {
-            slot.price = Number(pitch.basePrice) + (hour >= 18 ? 100 : 0) + (weekend ? 40 : 0);
-          }
-        });
-      });
-
       return clone(pitch);
     });
   }
@@ -845,7 +870,7 @@
     return mutate((state) => {
       Object.assign(state.settings, patch);
       if (Object.prototype.hasOwnProperty.call(patch, "maxPinnedBeverages")) {
-        const limit = Math.max(Number(state.settings.maxPinnedBeverages || 3), 1);
+        const limit = Math.max(Number(state.settings.maxPinnedBeverages || 1), 1);
         (state.beverages || [])
           .filter((beverage) => beverage.active && beverage.pinned)
           .slice(limit)
@@ -874,8 +899,8 @@
     let total = 0;
     Object.values(state.schedule[today] || {}).forEach((slots) => {
       Object.values(slots).forEach((slot) => {
-        total += 1;
-        if (["booked", "held"].includes(slot.status)) used += 1;
+        total += 2;
+        used += occupiedUnits(slot);
       });
     });
     return {
@@ -903,7 +928,11 @@
 
   window.PitchStore = {
     STORAGE_KEY,
-    HOURS,
+    SESSION_STARTS,
+    sessionsForDate,
+    sessionForDate,
+    occupiedUnits,
+    bookingUnits,
     dateKey,
     parseDate,
     addDays,

@@ -13,10 +13,19 @@
   let homeDate = PitchStore.dateKey(new Date());
   let orderFilter = "all";
   let bookingSelection = { date: "", pitchId: "", times: [] };
+  let bookingMode = "half";
+  let bookingTeam = "";
   let paymentTimer = null;
   let modalConfirmHandler = null;
   let confirmDraftSignature = "";
-  let confirmFormState = { name: "", phone: "", team: "", note: "" };
+  let confirmFormState = {
+    name: "",
+    phone: "",
+    team: "",
+    teamLevel: "中等",
+    jerseyColor: "白色",
+    note: "",
+  };
   let beverageSelection = {};
 
   const iconPaths = {
@@ -95,6 +104,10 @@
     );
   }
 
+  function modeLabel(mode) {
+    return mode === "full" ? "全场 · 2 支球队" : "半场 · 1 支球队";
+  }
+
   function routeInfo() {
     const raw = location.hash.replace(/^#\/?/, "") || "home";
     const [path, query = ""] = raw.split("?");
@@ -158,7 +171,8 @@
         (sum, pitch) =>
           sum +
           futureSlots(state, date, pitch.id).filter(
-            ([, slot]) => slot.status === "available"
+            ([, slot]) =>
+              slot.status !== "closed" && PitchStore.occupiedUnits(slot) < 2
           ).length,
         0
       );
@@ -444,9 +458,28 @@
     bookingSelection.pitchId = pitch.id;
 
     const slots = futureSlots(state, date, pitch.id);
-    const selectedTotal = bookingSelection.times.reduce((sum, time) => {
-      return sum + Number(state.schedule[date][pitch.id][time]?.price || 0);
-    }, 0);
+    const selectedSlot = slots.find(([time]) => time === bookingSelection.times[0])?.[1];
+    const selectedTotal = selectedSlot
+      ? Number(bookingMode === "half" ? selectedSlot.halfPrice : selectedSlot.fullPrice)
+      : 0;
+
+    const teamSides = (slot) => {
+      const sides = [];
+      (slot.bookings || []).forEach((booking) => {
+        sides.push({
+          name: booking.teamName || "已预约球队",
+          level: booking.teamLevel || "水平待确认",
+          jersey: booking.jerseyColor || "球衣待确认",
+        });
+        if (booking.mode === "full" && sides.length < 2) {
+          sides.push({ name: "对手已包含", level: "全场预约", jersey: "双方费用已付", muted: true });
+        }
+      });
+      while (sides.length < 2) {
+        sides.push({ name: "等待球队约战", level: "可预订这一半", jersey: "选择后展示球队", muted: true });
+      }
+      return sides.slice(0, 2);
+    };
 
     screen.innerHTML = `
       <div class="screen-content booking-content">
@@ -462,6 +495,31 @@
             )
             .join("")}
         </div>
+
+        <section class="booking-team-card">
+          <div class="booking-team-card__head">
+            <div>
+              <span>约战信息</span>
+              <h3>先留下你的球队名</h3>
+            </div>
+            <span class="booking-team-card__badge">本场可见</span>
+          </div>
+          <label class="booking-team-field">
+            <span>球队名称</span>
+            <input id="booking-team-input" maxlength="24" value="${escapeHTML(bookingTeam)}" placeholder="例如：白鹭 FC" autocomplete="organization" />
+            <small>选场后，球场卡片会展示本场预约球队</small>
+          </label>
+          <div class="mode-switch" role="group" aria-label="选择半场或全场">
+            <button class="${bookingMode === "half" ? "is-active" : ""}" type="button" data-action="booking-mode" data-mode="half" aria-pressed="${bookingMode === "half"}">
+              <span>定半场</span>
+              <strong>1 支球队</strong>
+            </button>
+            <button class="${bookingMode === "full" ? "is-active" : ""}" type="button" data-action="booking-mode" data-mode="full" aria-pressed="${bookingMode === "full"}">
+              <span>定全场</span>
+              <strong>2 支球队</strong>
+            </button>
+          </div>
+        </section>
 
         <div class="pitch-selector" aria-label="选择场地">
           ${activePitches
@@ -487,32 +545,70 @@
           <p>${escapeHTML(pitch.surface)}，可容纳 ${pitch.capacity} 人</p>
           <div class="pitch-visual-meta">
             <div><span>场地尺寸</span><strong>${escapeHTML(pitch.area)}</strong></div>
-            <div><span>起订价格</span><strong>${PitchStore.money(pitch.basePrice)} / 小时</strong></div>
-            <div><span>预订规则</span><strong>最多连续 3 小时</strong></div>
+            <div><span>半场 / 全场</span><strong>${PitchStore.money(selectedSlot?.halfPrice || 300)} / ${PitchStore.money(selectedSlot?.fullPrice || 600)}</strong></div>
+            <div><span>标准场次</span><strong>2 小时</strong></div>
           </div>
         </article>
 
         <div class="time-section-title">
-          <strong>可预约时段</strong>
-          <span>${slots.filter(([, slot]) => slot.status === "available").length} 个时段可订</span>
+          <div>
+            <strong>选择场次</strong>
+            <span>${PitchStore.weekday(date)}固定 ${slots.length} 个时段</span>
+          </div>
+          <span>${bookingMode === "half" ? "半场价" : "全场价"}</span>
         </div>
-        <div class="slot-grid">
+        <div class="match-list">
           ${slots
             .map(([time, slot]) => {
               const selected = bookingSelection.times.includes(time);
-              const unavailable = ["booked", "held", "closed"].includes(slot.status);
-              const label =
+              const occupied = PitchStore.occupiedUnits(slot);
+              const requestedUnits = bookingMode === "full" ? 2 : 1;
+              const unavailable =
+                slot.status === "closed" || occupied + requestedUnits > 2;
+              const price = bookingMode === "half" ? slot.halfPrice : slot.fullPrice;
+              const sides = teamSides(slot);
+              const statusText =
                 slot.status === "closed"
-                  ? "维护关闭"
-                  : ["booked", "held"].includes(slot.status)
-                    ? "已约满"
-                    : PitchStore.money(slot.price);
+                  ? "场次关闭"
+                  : occupied >= 2
+                    ? "已订满"
+                    : occupied === 1 && bookingMode === "full"
+                      ? "仅余半场"
+                      : occupied === 1
+                        ? "可约另一半"
+                        : "可预订";
               return `
-                <button class="slot-button ${selected ? "is-selected" : ""}" type="button"
-                  data-action="select-slot" data-time="${time}" data-pitch="${pitch.id}" data-date="${date}"
+                <button class="match-card ${selected ? "is-selected" : ""}" type="button"
+                  data-action="select-session" data-time="${time}" data-pitch="${pitch.id}" data-date="${date}"
                   ${unavailable ? "disabled" : ""} aria-pressed="${selected}">
-                  <span><strong>${time}</strong><span>${time.slice(0, 2)}:00—${String(Number(time.slice(0, 2)) + 1).padStart(2, "0")}:00</span></span>
-                  <small>${selected ? "已选中" : label}</small>
+                  <span class="match-card__top">
+                    <span class="match-card__time">
+                      <strong>${time}—${slot.endTime}</strong>
+                      <small>${statusText}</small>
+                    </span>
+                    <span class="match-card__price">
+                      <small>${bookingMode === "half" ? "半场" : "全场"}</small>
+                      <strong>${PitchStore.money(price)}</strong>
+                    </span>
+                  </span>
+                  <span class="match-card__teams">
+                    ${sides
+                      .map(
+                        (side, index) => `
+                          <span class="match-team ${side.muted ? "is-empty" : ""}">
+                            <span class="match-team__mark">${index + 1}</span>
+                            <span class="match-team__copy">
+                              <strong>${escapeHTML(side.name)}</strong>
+                              <small>${escapeHTML(side.level)} · ${escapeHTML(side.jersey)}</small>
+                            </span>
+                          </span>`
+                      )
+                      .join('<span class="match-vs">VS</span>')}
+                  </span>
+                  <span class="match-card__foot">
+                    <span>${selected ? "已选择这个场次" : slot.status === "partial" ? "已被预订半场，仍可加入" : "FIFA认证草 · 50m × 30m"}</span>
+                    <span>${selected ? "已选" : unavailable ? "不可选" : "选择"}</span>
+                  </span>
                 </button>`;
             })
             .join("")}
@@ -527,7 +623,7 @@
     screenTools.innerHTML = `
       <div class="booking-sticky ${bookingSelection.times.length ? "is-visible" : ""}">
         <div class="booking-sticky__copy">
-          <span>${escapeHTML(pitch.shortName)} · ${PitchStore.shortDate(date)} ${bookingSelection.times.join(" / ")}</span>
+          <span>${escapeHTML(pitch.shortName)} · ${bookingMode === "half" ? "半场" : "全场"} · ${PitchStore.shortDate(date)} ${bookingSelection.times.join(" / ")}</span>
           <strong>${PitchStore.money(selectedTotal)}</strong>
         </div>
         <button class="primary-button" type="button" data-action="to-confirm" ${bookingSelection.times.length ? "" : "disabled"}>
@@ -540,10 +636,9 @@
     const { date, pitchId, times } = bookingSelection;
     const pitch = state.pitches.find((item) => item.id === pitchId);
     if (!pitch || !times.length) return null;
-    const amount = times.reduce(
-      (sum, time) => sum + Number(state.schedule[date]?.[pitchId]?.[time]?.price || 0),
-      0
-    );
+    const slot = state.schedule[date]?.[pitchId]?.[times[0]];
+    if (!slot) return null;
+    const amount = Number(bookingMode === "half" ? slot.halfPrice : slot.fullPrice);
     return {
       date,
       pitchId,
@@ -551,6 +646,11 @@
       pitchShortName: pitch.shortName,
       pitchCapacity: pitch.capacity,
       times: [...times].sort(),
+      mode: bookingMode,
+      teamName: bookingTeam.trim(),
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+      durationHours: 2,
       amount,
       savedAt: new Date().toISOString(),
     };
@@ -573,23 +673,12 @@
     Object.entries(beverageSelection).forEach(([beverageId, units]) => {
       const beverage = (state.beverages || []).find((item) => item.id === beverageId);
       if (!beverage) return;
-      if (Number(units.bottle || 0) > 0) {
-        lines.push({
-          beverageId,
-          name: beverage.name,
-          mark: beverage.mark,
-          unit: "bottle",
-          unitLabel: "瓶",
-          quantity: Number(units.bottle),
-          unitPrice: Number(beverage.bottlePrice),
-          amount: Number(units.bottle) * Number(beverage.bottlePrice),
-        });
-      }
       if (Number(units.box || 0) > 0) {
         lines.push({
           beverageId,
           name: beverage.name,
           mark: beverage.mark,
+          image: beverage.image || "",
           unit: "box",
           unitLabel: `箱（${beverage.unitsPerBox}瓶）`,
           quantity: Number(units.box),
@@ -617,11 +706,11 @@
     const draft = readDraft();
     const total = Number(draft?.amount || 0) + cart.amount;
     document.querySelectorAll("[data-beverage-quantity]").forEach((node) => {
-      const selected = beverageSelection[node.dataset.id] || { bottle: 0, box: 0 };
+      const selected = beverageSelection[node.dataset.id] || { box: 0 };
       node.textContent = selected[node.dataset.unit] || 0;
     });
     document.querySelectorAll("[data-beverage-option]").forEach((node) => {
-      const selected = beverageSelection[node.dataset.id] || { bottle: 0, box: 0 };
+      const selected = beverageSelection[node.dataset.id] || { box: 0 };
       node.classList.toggle("is-selected", Number(selected[node.dataset.unit] || 0) > 0);
     });
     const beverageTotal = document.getElementById("beverage-price-line");
@@ -635,15 +724,13 @@
   }
 
   function changeBeverageQuantity(id, unit, delta) {
+    if (unit !== "box") return;
     const state = PitchStore.load();
     const beverage = (state.beverages || []).find((item) => item.id === id);
     if (!beverage || !beverage.active) return;
-    const current = beverageSelection[id] || { bottle: 0, box: 0 };
+    const current = beverageSelection[id] || { box: 0 };
     const next = Math.max(Number(current[unit] || 0) + delta, 0);
-    const totalBottles =
-      next * (unit === "box" ? Number(beverage.unitsPerBox) : 1) +
-      Number(unit === "box" ? current.bottle : current.box) *
-        (unit === "box" ? 1 : Number(beverage.unitsPerBox));
+    const totalBottles = next * Number(beverage.unitsPerBox);
     if (delta > 0 && totalBottles > Number(beverage.stock || 0)) {
       toast(`${beverage.name} 库存不足`);
       return;
@@ -653,7 +740,7 @@
   }
 
   function beverageCardsMarkup(state) {
-    const limit = Math.max(Number(state.settings?.maxPinnedBeverages || 3), 1);
+    const limit = Math.max(Number(state.settings?.maxPinnedBeverages || 1), 1);
     const active = (state.beverages || [])
       .filter((beverage) => beverage.active && beverage.pinned)
       .slice(0, limit);
@@ -662,32 +749,25 @@
     }
     return active
       .map((beverage) => {
-        const selected = beverageSelection[beverage.id] || { bottle: 0, box: 0 };
+        const selected = beverageSelection[beverage.id] || { box: 0 };
         return `
           <article class="addon-item addon-item--compact">
             <div class="addon-item__identity">
-              <span class="addon-item__mark">${escapeHTML(beverage.mark)}</span>
+              ${
+                beverage.image
+                  ? `<img class="addon-item__image" src="${escapeHTML(beverage.image)}" alt="${escapeHTML(beverage.name)}" />`
+                  : `<span class="addon-item__mark">${escapeHTML(beverage.mark)}</span>`
+              }
               <div>
                 <strong>${escapeHTML(beverage.name)}</strong>
-                <span>${escapeHTML(beverage.category)} · 库存 ${beverage.stock} 瓶</span>
+                <span>${escapeHTML(beverage.category)} · 整箱 ${beverage.unitsPerBox} 瓶 · 库存 ${beverage.stock} 瓶</span>
               </div>
             </div>
             <div class="addon-options addon-options--inline">
-              <div class="addon-option addon-option--compact ${Number(selected.bottle) ? "is-selected" : ""}" data-beverage-option data-id="${beverage.id}" data-unit="bottle">
-                <div class="addon-option__copy">
-                  <strong>按瓶</strong>
-                  <span>${PitchStore.money(beverage.bottlePrice)}/瓶</span>
-                </div>
-                <div class="quantity-control">
-                  <button type="button" data-action="beverage-dec" data-id="${beverage.id}" data-unit="bottle" aria-label="减少${escapeHTML(beverage.name)}瓶装数量">−</button>
-                  <span data-beverage-quantity data-id="${beverage.id}" data-unit="bottle">${selected.bottle || 0}</span>
-                  <button type="button" data-action="beverage-inc" data-id="${beverage.id}" data-unit="bottle" aria-label="增加${escapeHTML(beverage.name)}瓶装数量">＋</button>
-                </div>
-              </div>
               <div class="addon-option addon-option--compact ${Number(selected.box) ? "is-selected" : ""}" data-beverage-option data-id="${beverage.id}" data-unit="box">
                 <div class="addon-option__copy">
-                  <strong>按箱</strong>
-                  <span>${PitchStore.money(beverage.boxPrice)}/箱 · ${beverage.unitsPerBox} 瓶</span>
+                  <strong>${PitchStore.money(beverage.boxPrice)} <small>/ 箱</small></strong>
+                  <span>每箱 ${beverage.unitsPerBox} 瓶</span>
                 </div>
                 <div class="quantity-control">
                   <button type="button" data-action="beverage-dec" data-id="${beverage.id}" data-unit="box" aria-label="减少${escapeHTML(beverage.name)}箱装数量">−</button>
@@ -716,13 +796,15 @@
 
     const user = currentUser(state);
     const times = draft.times;
-    const signature = `${draft.date}|${draft.pitchId}|${draft.times.join(",")}`;
+    const signature = `${draft.date}|${draft.pitchId}|${draft.times.join(",")}|${draft.mode}`;
     if (confirmDraftSignature !== signature) {
       confirmDraftSignature = signature;
       confirmFormState = {
         name: user?.name || "",
         phone: user?.phone || "",
-        team: "",
+        team: draft.teamName || bookingTeam,
+        teamLevel: "中等",
+        jerseyColor: "白色",
         note: "",
       };
       beverageSelection = {};
@@ -735,18 +817,18 @@
           <div class="ticket-card__main">
             <div class="ticket-card__eyebrow">
               <span>${escapeHTML(state.venue.name)}</span>
-              <strong>${PitchStore.shortDate(draft.date)} ${PitchStore.weekday(draft.date)}</strong>
+              <strong>${modeLabel(draft.mode)}</strong>
             </div>
             <h2 class="ticket-card__title">${escapeHTML(draft.pitchName)}</h2>
             <div class="ticket-card__meta">
-              <div><span>开球时间</span><strong>${times[0]}—${PitchStore.endTimeFor(times[0], times.length)}</strong></div>
-              <div><span>预约时长</span><strong>${times.length} 小时</strong></div>
-              <div><span>建议人数</span><strong>${draft.pitchCapacity || "-"} 人</strong></div>
+              <div><span>开球时间</span><strong>${times[0]}—${draft.endTime || PitchStore.endTimeFor(times[0], 2)}</strong></div>
+              <div><span>预约日期</span><strong>${PitchStore.shortDate(draft.date)} ${PitchStore.weekday(draft.date)}</strong></div>
+              <div><span>球队人数</span><strong>${draft.pitchCapacity || "-"} 人 / 队</strong></div>
             </div>
           </div>
           <div class="ticket-card__perforation"></div>
           <div class="ticket-card__bottom">
-            <span>已选 ${times.join("、")}</span>
+            <span>${modeLabel(draft.mode)} · ${draft.durationHours || 2} 小时</span>
             <strong>${PitchStore.money(draft.amount)}</strong>
           </div>
         </article>
@@ -766,21 +848,71 @@
             </div>
             <div class="field-grid" style="margin-top:13px">
               <label class="field">
-                <span>球队名称（选填）</span>
-                <input name="team" maxlength="24" data-confirm-field="team" value="${escapeHTML(confirmFormState.team)}" placeholder="例如：白鹭 FC" />
-              </label>
-              <label class="field">
-                <span>给场馆留言（选填）</span>
-                <textarea name="note" maxlength="80" data-confirm-field="note" placeholder="例如：需要两套训练背心、18:30 到场">${escapeHTML(confirmFormState.note)}</textarea>
+                <span>球队名称</span>
+                <input name="team" maxlength="24" required data-confirm-field="team" value="${escapeHTML(confirmFormState.team)}" placeholder="例如：白鹭 FC" />
               </label>
             </div>
+          </section>
+
+          <section class="form-section team-profile-section">
+            <div class="form-title-row">
+              <div>
+                <h3>球队资料</h3>
+                <p>用于约战匹配和现场核对</p>
+              </div>
+              <span>下一场展示</span>
+            </div>
+            <fieldset class="choice-fieldset">
+              <legend>球队水平</legend>
+              <div class="choice-row">
+                ${[
+                  ["娱乐", "轻松约球"],
+                  ["中等", "稳定配合"],
+                  ["强队", "对抗强度高"],
+                ]
+                  .map(
+                    ([value, hint]) => `
+                      <label class="choice-chip">
+                        <input type="radio" name="teamLevel" value="${value}" ${confirmFormState.teamLevel === value ? "checked" : ""} required />
+                        <span><strong>${value}</strong><small>${hint}</small></span>
+                      </label>`
+                  )
+                  .join("")}
+              </div>
+            </fieldset>
+            <fieldset class="choice-fieldset">
+              <legend>球衣颜色</legend>
+              <div class="jersey-row">
+                ${[
+                  ["白色", "#f8f7f0"],
+                  ["黑色", "#1b2520"],
+                  ["绿色", "#2f7d56"],
+                  ["红色", "#d94b43"],
+                  ["蓝色", "#3f6fba"],
+                  ["黄色", "#e9c447"],
+                ]
+                  .map(
+                    ([value, color]) => `
+                      <label class="jersey-choice" title="${value}">
+                        <input type="radio" name="jerseyColor" value="${value}" ${confirmFormState.jerseyColor === value ? "checked" : ""} required />
+                        <span class="jersey-choice__swatch" style="--jersey:${color}"></span>
+                        <small>${value}</small>
+                      </label>`
+                  )
+                  .join("")}
+              </div>
+            </fieldset>
+            <label class="field">
+              <span>给场馆留言（选填）</span>
+              <textarea name="note" maxlength="80" data-confirm-field="note" placeholder="例如：需要两套训练背心、18:30 到场">${escapeHTML(confirmFormState.note)}</textarea>
+            </label>
           </section>
 
           <section class="form-section addon-section">
             <div class="addon-section__head">
               <div>
                 <h3>饮品加购</h3>
-                <p>仅展示场馆置顶饮品，可与场地费一起结算</p>
+                <p>仅展示场馆置顶饮品，整箱购买并随场地费结算</p>
               </div>
               <span id="addon-total">${cart.amount ? `已选 ${cart.lines.length} 项` : "按需加购"}</span>
             </div>
@@ -796,8 +928,8 @@
                 .map(
                   (time) => `
                     <div class="price-line">
-                      <span>${time}—${String(Number(time.slice(0, 2)) + 1).padStart(2, "0")}:00 场地费</span>
-                      <strong>${PitchStore.money(state.schedule[draft.date]?.[draft.pitchId]?.[time]?.price || 0)}</strong>
+                      <span>${time}—${draft.endTime || PitchStore.endTimeFor(time, 2)} · ${modeLabel(draft.mode)}</span>
+                      <strong>${PitchStore.money(draft.amount)}</strong>
                     </div>`
                 )
                 .join("")}
@@ -928,6 +1060,7 @@
           <div class="success-ticket__meta">
             <div><span>日期</span><strong>${PitchStore.shortDate(order.date)}</strong></div>
             <div><span>时间</span><strong>${order.startTime}—${order.endTime}</strong></div>
+            <div><span>方式</span><strong>${modeLabel(order.mode)}</strong></div>
             <div><span>金额</span><strong>${PitchStore.money(order.amount)}</strong></div>
           </div>
         </div>
@@ -1043,7 +1176,7 @@
                               </div>
                               <div class="order-card__info">
                                 <strong>${escapeHTML(order.pitchName)}</strong>
-                                <span>${PitchStore.weekday(order.date)} · ${order.startTime}—${order.endTime} · ${order.times.length} 小时</span>
+                                <span>${PitchStore.weekday(order.date)} · ${order.startTime}—${order.endTime} · ${modeLabel(order.mode)}</span>
                               </div>
                               <span class="order-card__amount">${PitchStore.money(order.amount)}</span>
                             </div>
@@ -1141,7 +1274,7 @@
             <h2>${PitchStore.shortDate(order.date)} ${PitchStore.weekday(order.date)} · ${order.startTime}—${order.endTime}</h2>
             <div class="voucher-meta">
               <div><span>场地</span><strong>${escapeHTML(order.pitchName)}</strong></div>
-              <div><span>时长</span><strong>${order.times.length} 小时</strong></div>
+              <div><span>预订方式</span><strong>${modeLabel(order.mode)}</strong></div>
               <div><span>金额</span><strong>${PitchStore.money(order.amount)}</strong></div>
             </div>
           </div>
@@ -1159,7 +1292,10 @@
           <h3>订单信息</h3>
           <div class="detail-row"><span>预约日期</span><strong>${PitchStore.shortDate(order.date)} ${PitchStore.weekday(order.date)}</strong></div>
           <div class="detail-row"><span>预约时段</span><strong>${order.startTime}—${order.endTime}</strong></div>
+          <div class="detail-row"><span>预订方式</span><strong>${modeLabel(order.mode)}</strong></div>
           <div class="detail-row"><span>联系人</span><strong>${escapeHTML(order.customer.name)} ${escapeHTML(order.customer.phone)}</strong></div>
+          <div class="detail-row"><span>球队水平</span><strong>${escapeHTML(order.customer.teamLevel || "未填写")}</strong></div>
+          <div class="detail-row"><span>球衣颜色</span><strong>${escapeHTML(order.customer.jerseyColor || "未填写")}</strong></div>
           <div class="detail-row"><span>支付方式</span><strong>${escapeHTML(order.paymentMethod)}</strong></div>
           <div class="detail-row"><span>下单时间</span><strong>${PitchStore.formatDateTime(order.createdAt)}</strong></div>
           <div class="detail-row"><span>留言</span><strong>${escapeHTML(order.note || "无")}</strong></div>
@@ -1388,28 +1524,14 @@
     else navigate("home");
   }
 
-  function handleSelectSlot(time, pitchId, date) {
+  function handleSelectSession(time, pitchId, date) {
     if (bookingSelection.date !== date || bookingSelection.pitchId !== pitchId) {
       bookingSelection = { date, pitchId, times: [] };
     }
     if (bookingSelection.times.includes(time)) {
-      bookingSelection.times = bookingSelection.times.filter((item) => item !== time);
+      bookingSelection.times = [];
     } else {
-      if (bookingSelection.times.length >= 3) {
-        toast("单次最多连续预约 3 小时");
-        return;
-      }
-      const nextTimes = [...bookingSelection.times, time].sort();
-      const indexes = nextTimes.map((item) => PitchStore.HOURS.indexOf(item));
-      const continuous = indexes.every(
-        (value, index) => index === 0 || value - indexes[index - 1] === 1
-      );
-      if (!continuous) {
-        bookingSelection.times = [time];
-        toast("已切换为新的连续时段");
-      } else {
-        bookingSelection.times = nextTimes;
-      }
+      bookingSelection.times = [time];
     }
     render();
   }
@@ -1430,6 +1552,8 @@
         name: formData.get("name"),
         phone: formData.get("phone"),
         team: formData.get("team"),
+        teamLevel: formData.get("teamLevel"),
+        jerseyColor: formData.get("jerseyColor"),
         note: formData.get("note"),
         times: draft.times,
         beverages: beveragePayload(),
@@ -1503,6 +1627,24 @@
       navigate("booking", { date: target.dataset.date });
       return;
     }
+    if (action === "booking-mode") {
+      bookingMode = target.dataset.mode === "full" ? "full" : "half";
+      const selectedSlot = bookingSelection.times.length
+        ? PitchStore.load().schedule[bookingSelection.date]?.[bookingSelection.pitchId]?.[
+            bookingSelection.times[0]
+          ]
+        : null;
+      if (
+        bookingMode === "full" &&
+        selectedSlot &&
+        PitchStore.occupiedUnits(selectedSlot) > 0
+      ) {
+        bookingSelection.times = [];
+        toast("该场次只剩半场，请重新选择");
+      }
+      render();
+      return;
+    }
     if (action === "booking-pitch") {
       if (target.dataset.pitch !== bookingSelection.pitchId) bookingSelection.times = [];
       bookingSelection.pitchId = target.dataset.pitch;
@@ -1526,11 +1668,17 @@
       );
       return;
     }
-    if (action === "select-slot") {
-      handleSelectSlot(target.dataset.time, target.dataset.pitch, target.dataset.date);
+    if (action === "select-session") {
+      handleSelectSession(target.dataset.time, target.dataset.pitch, target.dataset.date);
       return;
     }
     if (action === "to-confirm") {
+      if (!bookingTeam.trim()) {
+        toast("请先填写球队名称", "error");
+        const input = document.getElementById("booking-team-input");
+        input?.focus();
+        return;
+      }
       const draft = draftFromSelection(PitchStore.load());
       if (!draft) {
         toast("请先选择时段", "error");
@@ -1666,6 +1814,10 @@
   screenTools.addEventListener("click", handleScreenClick);
 
   screen.addEventListener("input", (event) => {
+    if (event.target.id === "booking-team-input") {
+      bookingTeam = event.target.value;
+      return;
+    }
     const field = event.target.dataset.confirmField;
     if (field) confirmFormState[field] = event.target.value;
   });

@@ -67,15 +67,19 @@ async function expectText(page, text, options = {}) {
   });
 
   await userPage.getByRole("button", { name: "查看空场" }).click();
-  await expectText(userPage, "可预约时段");
+  await expectText(userPage, "选择场次");
   assert.equal(await userPage.locator(".filter-chip").count(), 0);
+  await userPage.locator("#booking-team-input").fill("自动验收 FC");
   await userPage.locator('.court-map__court[data-pitch="B2"]').click();
   await expectText(userPage, "B2 · 七人制", { exact: true });
   assert.equal(
     await userPage.locator('.court-map__court[data-pitch="B2"]').getAttribute("aria-pressed"),
     "true"
   );
-  const firstSlot = userPage.locator(".slot-button:not([disabled])").first();
+  await userPage.getByRole("button", { name: /定全场/ }).click();
+  const firstSlot = userPage.locator(".match-card:not([disabled])").first();
+  const firstSlotPrice = await firstSlot.locator(".match-card__price strong").innerText();
+  assert.match(firstSlotPrice, /^¥(600|700)$/);
   await firstSlot.click();
   const confirmButton = userPage.getByRole("button", { name: "去确认" });
   await confirmButton.waitFor();
@@ -87,19 +91,17 @@ async function expectText(page, text, options = {}) {
 
   await confirmButton.click();
   await expectText(userPage, "预订人信息");
-  assert.equal(await userPage.locator(".addon-item").count(), 3);
+  assert.equal(await userPage.locator(".addon-item").count(), 1);
   assert.equal(await userPage.getByText("冰红茶", { exact: true }).count(), 0);
-  await userPage.locator('input[name="team"]').fill("自动验收 FC");
+  assert.equal(await userPage.getByRole("button", { name: /减少矿泉水瓶装数量/ }).count(), 0);
+  await userPage.getByText("强队", { exact: true }).click();
+  await userPage.getByText("蓝色", { exact: true }).click();
   await userPage.locator('textarea[name="note"]').fill("确认双端数据同步");
-  const bottlePlus = userPage.locator(
-    '[data-action="beverage-inc"][data-id="BEV-WATER"][data-unit="bottle"]'
-  );
-  await bottlePlus.click();
-  await bottlePlus.click();
   await userPage
     .locator('[data-action="beverage-inc"][data-id="BEV-WATER"][data-unit="box"]')
     .click();
-  await expectText(userPage, "¥486", { exact: true });
+  const updatedTotal = await userPage.locator("#confirm-grand-total").innerText();
+  assert.match(updatedTotal, /^¥(620|720)$/);
   await userPage.screenshot({
     path: path.join(screenshotDir, "04-user-confirm.png"),
     fullPage: true,
@@ -116,7 +118,10 @@ async function expectText(page, text, options = {}) {
   await userPage.getByRole("button", { name: /查看凭证/ }).click();
   await expectText(userPage, "订单信息");
   await expectText(userPage, "饮品加购", { exact: true });
-  await expectText(userPage, "矿泉水 · 2瓶", { exact: true });
+  await expectText(userPage, "矿泉水 · 1箱（24瓶）", { exact: true });
+  await expectText(userPage, "全场 · 2 支球队", { exact: true });
+  await expectText(userPage, "强队", { exact: true });
+  await expectText(userPage, "蓝色", { exact: true });
   const orderNo = await userPage
     .locator(".voucher-info")
     .nth(1)
@@ -188,7 +193,7 @@ async function expectText(page, text, options = {}) {
     location.reload();
   }, changedSlot);
   const syncedSlot = userPage.locator(
-    `.slot-button[data-date="${changedSlot.date}"][data-pitch="${changedSlot.pitch}"][data-time="${changedSlot.time}"]`
+    `.match-card[data-date="${changedSlot.date}"][data-pitch="${changedSlot.pitch}"][data-time="${changedSlot.time}"]`
   );
   await syncedSlot.waitFor();
   assert.equal(await syncedSlot.isDisabled(), true);
@@ -224,24 +229,26 @@ async function expectText(page, text, options = {}) {
   await adminPage.locator(".data-table tbody tr").first().waitFor();
   await adminPage.getByRole("button", { name: "饮品管理" }).click();
   await expectText(adminPage, "新增饮品", { exact: true });
+  assert.equal(await adminPage.locator('tr').filter({ hasText: "矿泉水" }).count(), 1);
   await adminPage.getByRole("button", { name: /新增饮品/ }).click();
+  await adminPage.locator('#beverage-form input[name="imageFile"]').waitFor();
   await adminPage.locator('#beverage-form input[name="name"]').fill("测试果汁");
   await adminPage.locator('#beverage-form input[name="category"]').fill("果汁");
   await adminPage.locator('#beverage-form input[name="stock"]').fill("96");
   await adminPage.locator('#beverage-form input[name="mark"]').fill("果");
   await adminPage.getByRole("button", { name: "保存饮品" }).click();
   await expectText(adminPage, "测试果汁", { exact: true });
-  const teaRow = adminPage.locator("tr").filter({ hasText: "冰红茶" }).first();
-  await teaRow.getByRole("button", { name: "置顶" }).click();
-  await expectText(adminPage, "最多只能置顶 3 种饮品", { exact: true });
+  const juiceRow = adminPage.locator("tr").filter({ hasText: "测试果汁" }).first();
+  await juiceRow.getByRole("button", { name: "置顶" }).click();
+  await expectText(adminPage, "最多只能置顶 1 种饮品", { exact: true });
   await adminPage.getByRole("button", { name: "预约设置" }).click();
-  await adminPage.locator('input[name="maxPinnedBeverages"]').fill("4");
+  await adminPage.locator('input[name="maxPinnedBeverages"]').fill("2");
   await adminPage.waitForTimeout(120);
   await adminPage.getByRole("button", { name: "保存预约规则" }).click();
   await adminPage.getByRole("button", { name: "饮品管理" }).click();
-  const teaRowAfterUpdate = adminPage.locator("tr").filter({ hasText: "冰红茶" }).first();
-  await teaRowAfterUpdate.getByRole("button", { name: "置顶" }).click();
-  await teaRowAfterUpdate.getByRole("button", { name: "取消置顶" }).waitFor();
+  const juiceRowAfterUpdate = adminPage.locator("tr").filter({ hasText: "测试果汁" }).first();
+  await juiceRowAfterUpdate.getByRole("button", { name: "置顶" }).click();
+  await juiceRowAfterUpdate.getByRole("button", { name: "取消置顶" }).waitFor();
 
   assert.deepEqual(errors, [], errors.join("\n"));
   await browser.close();
