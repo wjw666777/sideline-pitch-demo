@@ -2367,3 +2367,11 @@ svg {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (max-width: 840px) {
+  input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+  select:not([hidden]),
+  textarea:not([hidden]) {
+    font-size: 16px;
+  }
+}

@@ -4511,19 +4511,31 @@ svg {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 
 .field-choice-card {
+  position: relative;
   display: flex;
   min-width: 0;
-  min-height: 226px;
+  min-height: 252px;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(16, 38, 29, 0.08);
-  border-radius: 18px;
+  border: 1px solid rgba(16, 38, 29, 0.075);
+  border-radius: 20px;
   background: #fff;
-  box-shadow: 0 6px 16px rgba(14, 49, 34, 0.045);
+  box-shadow: 0 8px 20px rgba(14, 49, 34, 0.05);
+}
+
+.field-choice-card::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 4px;
+  background: #0c8f58;
 }
 
 .field-choice-card__head {
@@ -4532,7 +4544,7 @@ svg {
   justify-content: space-between;
   gap: 8px;
   border-bottom: 1px solid rgba(16, 38, 29, 0.07);
-  padding: 12px 12px 10px;
+  padding: 16px 14px 12px;
 }
 
 .field-choice-card__head > div {
@@ -4542,30 +4554,30 @@ svg {
 
 .field-choice-card__head strong {
   font-family: var(--font-display);
-  font-size: 23px;
+  font-size: 28px;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.05em;
 }
 
 .field-choice-card__head span {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 9px;
 }
 
 .field-choice-card__head > span {
   flex: 0 0 auto;
   border-radius: 999px;
-  padding: 4px 6px;
+  padding: 5px 7px;
   background: #f0f3ee;
-  font-size: 7px;
+  font-size: 8px;
 }
 
 .field-choice-card__body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 12px;
-  padding: 13px 12px;
+  gap: 14px;
+  padding: 15px 14px;
 }
 
 .field-choice-card__state {
@@ -4574,22 +4586,38 @@ svg {
 }
 
 .field-choice-card__state > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: #173f30;
-  font-size: 18px;
+  font-size: 23px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.field-choice-card__state > span::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .field-choice-card__state small {
   color: var(--muted);
-  font-size: 8px;
-  line-height: 1.4;
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 .field-choice-card__price {
   display: grid;
-  gap: 5px;
+  gap: 7px;
   margin-top: auto;
+  border-radius: 12px;
+  padding: 9px 10px;
+  background: #f5f7f3;
 }
 
 .field-choice-card__price span {
@@ -4598,18 +4626,18 @@ svg {
   justify-content: space-between;
   gap: 5px;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .field-choice-card__price strong {
   color: #1d4a37;
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .field-choice-card__teams {
   display: grid;
-  gap: 7px;
+  gap: 8px;
   margin-top: auto;
 }
 
@@ -4617,23 +4645,26 @@ svg {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 7px;
+  gap: 9px;
+  border-radius: 12px;
+  padding: 9px 10px;
+  background: rgba(255, 255, 255, 0.78);
 }
 
 .field-team-line__jersey {
-  width: 11px;
-  height: 11px;
+  width: 16px;
+  height: 16px;
   flex: 0 0 auto;
-  border: 2px solid white;
+  border: 3px solid white;
   border-radius: 50%;
   background: var(--jersey);
-  box-shadow: 0 0 0 1px rgba(16, 38, 29, 0.18);
+  box-shadow: 0 0 0 1px rgba(16, 38, 29, 0.16);
 }
 
 .field-team-line > div {
   display: grid;
   min-width: 0;
-  gap: 1px;
+  gap: 3px;
 }
 
 .field-team-line strong,
@@ -4644,17 +4675,19 @@ svg {
 }
 
 .field-team-line strong {
-  font-size: 9px;
+  font-size: 13px;
+  line-height: 1.2;
 }
 
 .field-team-line small {
   color: var(--muted);
-  font-size: 7px;
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 .field-choice-card__foot {
   border-top: 1px solid rgba(16, 38, 29, 0.07);
-  padding: 10px;
+  padding: 12px;
 }
 
 .field-choice-card__foot button,
@@ -4668,7 +4701,7 @@ svg {
   border-radius: 10px;
   color: white;
   background: #087e4c;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -4682,8 +4715,12 @@ svg {
 }
 
 .field-choice-card.is-join {
-  border-color: rgba(76, 112, 193, 0.14);
-  background: #eff4ff;
+  border-color: rgba(76, 112, 193, 0.16);
+  background: #f8faff;
+}
+
+.field-choice-card.is-join::before {
+  background: #6d8fd8;
 }
 
 .field-choice-card.is-join .field-choice-card__state > span {
@@ -4692,12 +4729,16 @@ svg {
 
 .field-choice-card.is-join .field-choice-card__foot button {
   color: #315a9e;
-  background: #dfe9ff;
+  background: #dfe8fb;
 }
 
 .field-choice-card.is-full {
-  background: #f5f6f4;
+  background: #f7f8f5;
   box-shadow: none;
+}
+
+.field-choice-card.is-full::before {
+  background: #a4aba5;
 }
 
 .field-choice-card.is-full .field-choice-card__state > span {
@@ -4798,5 +4839,13 @@ svg {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 840px) {
+  input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+  select:not([hidden]),
+  textarea:not([hidden]) {
+    font-size: 16px;
   }
 }
