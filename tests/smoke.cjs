@@ -67,23 +67,25 @@ async function expectText(page, text, options = {}) {
   });
 
   await userPage.getByRole("button", { name: "查看空场" }).click();
-  await expectText(userPage, "等你开球");
+  await expectText(userPage, "选择时间段");
+  await userPage.locator(".booking-date").nth(1).click();
+  await expectText(userPage, "选择时间段");
   assert.equal(await userPage.locator(".filter-chip").count(), 0);
-  assert.equal(await userPage.locator(".pitch-board-card").count(), 11);
-  assert.ok((await userPage.locator(".pitch-slot-row.is-join").count()) > 0);
-  assert.ok((await userPage.locator(".pitch-slot-row.is-full").count()) > 0);
+  assert.equal(await userPage.locator(".field-choice-card").count(), 11);
+  assert.ok((await userPage.locator(".field-choice-card.is-join").count()) > 0);
+  assert.ok((await userPage.locator(".field-choice-card.is-full").count()) > 0);
   await userPage.screenshot({
     path: path.join(screenshotDir, "03-user-booking.png"),
     fullPage: true,
   });
-  await userPage.locator(".pitch-slot-row.is-join button[data-action='prebook-session']").first().click();
+  await userPage.locator(".field-choice-card.is-join button[data-action='prebook-session']").first().click();
   await expectText(userPage, "该时段已有球队，剩余半场可加入");
   assert.equal(await userPage.locator(".confirm-mode-choice").count(), 0);
   assert.equal(await userPage.locator(".confirm-fixed-price").count(), 1);
   assert.equal(await userPage.locator('input[name="team2"]').count(), 0);
   await userPage.getByRole("button", { name: "返回" }).click();
-  await expectText(userPage, "等你开球");
-  await userPage.locator(".pitch-slot-row.is-open button").first().click();
+  await expectText(userPage, "选择时间段");
+  await userPage.locator(".field-choice-card.is-open button").first().click();
   await expectText(userPage, "预订人信息");
   await userPage.locator('input[name="team"]').fill("自动验收 FC");
   assert.equal(await userPage.locator(".addon-item").count(), 1);
@@ -193,14 +195,14 @@ async function expectText(page, text, options = {}) {
   await availableSlot.click();
   await adminPage.locator(".toast").first().waitFor();
   await userPage.evaluate(({ date, pitch, time }) => {
-    location.hash = `booking?date=${date}&pitch=${pitch}`;
+    location.hash = `booking?date=${date}&pitch=${pitch}&time=${time}`;
     location.reload();
   }, changedSlot);
   const syncedSlot = userPage.locator(
-    `.pitch-slot-row[data-date="${changedSlot.date}"][data-pitch="${changedSlot.pitch}"][data-time="${changedSlot.time}"]`
+    `.field-choice-card[data-date="${changedSlot.date}"][data-pitch="${changedSlot.pitch}"][data-time="${changedSlot.time}"]`
   );
   await syncedSlot.waitFor();
-  assert.match(await syncedSlot.innerText(), /场次关闭/);
+  assert.match(await syncedSlot.innerText(), /关闭/);
 
   await adminPage.getByRole("button", { name: "订单管理" }).click();
   await adminPage.locator("#order-search").fill("");
