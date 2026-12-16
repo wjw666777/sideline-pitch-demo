@@ -151,7 +151,7 @@
     root.innerHTML = `
       <div class="login-layout">
         <section class="login-visual">
-          <a class="brand-lockup" href="../index.html">
+          <a class="brand-lockup" href="https://sideline-pitch-demo.onrender.com/" target="_blank" rel="noreferrer">
             <span class="brand-ball"></span>
             <div><strong>边线球场</strong><span>单场馆运营 Demo</span></div>
           </a>
@@ -187,7 +187,7 @@
               ${icon("shield")}
               <span>演示账号：admin / 123456<br />所有支付与退款均为本地模拟数据</span>
             </div>
-            <a class="login-back" href="../index.html">${icon("arrowLeft")} 返回 Demo 入口</a>
+            <a class="login-back" href="https://sideline-pitch-demo.onrender.com/" target="_blank" rel="noreferrer">${icon("arrowLeft")} 返回用户端首页</a>
           </div>
         </section>
       </div>`;
@@ -207,7 +207,7 @@
     ];
     return `
       <aside class="sidebar">
-        <a class="sidebar__brand" href="../index.html">
+        <a class="sidebar__brand" href="https://sideline-pitch-demo.onrender.com/" target="_blank" rel="noreferrer">
           <span class="brand-ball"></span>
           <div><strong>边线球场</strong><span>场馆运营台</span></div>
         </a>
@@ -248,7 +248,7 @@
         <span class="topbar__date">${todayLabel()}</span>
         <span class="topbar__divider"></span>
         <div class="topbar__actions">
-          <a href="../user/index.html" target="_blank" rel="noreferrer">
+          <a href="https://sideline-pitch-demo.onrender.com/user/index.html" target="_blank" rel="noreferrer">
             ${icon("arrowUpRight")}<span>打开用户端</span>
           </a>
           <span class="admin-avatar" title="周教练">周</span>
@@ -749,7 +749,7 @@
           "场馆资料",
           "场馆信息",
           "修改后用户端首页与场馆联系信息会同步更新。",
-          `<a class="secondary-button" href="../user/index.html" target="_blank" rel="noreferrer">${icon("arrowUpRight")} 查看用户端</a>`
+          `<a class="secondary-button" href="https://sideline-pitch-demo.onrender.com/user/index.html" target="_blank" rel="noreferrer">${icon("arrowUpRight")} 查看用户端</a>`
         )}
         <div class="venue-layout">
           <section class="venue-visual">
@@ -855,7 +855,7 @@
           "规则配置",
           "预约设置",
           "控制用户可连续预订的时长、退款窗口与待支付订单规则。",
-          `<a class="secondary-button" href="../user/index.html" target="_blank" rel="noreferrer">${icon("arrowUpRight")} 打开用户端</a>`
+          `<a class="secondary-button" href="https://sideline-pitch-demo.onrender.com/user/index.html" target="_blank" rel="noreferrer">${icon("arrowUpRight")} 打开用户端</a>`
         )}
         <div class="settings-layout">
           <form class="panel settings-card" id="settings-form">
