@@ -285,9 +285,10 @@
   }
 
   function renderHome(route, state) {
-    const dates = dateChoices(state, 7);
-    if (!dates.some((item) => item.key === homeDate)) homeDate = dates[0].key;
-    const selectedDate = dates.find((item) => item.key === homeDate) || dates[0];
+    homeDate = PitchStore.dateKey(new Date());
+    const availableCount = totalAvailability(state, homeDate);
+    const venuePhone = String(state.venue.phone || "").trim();
+    const venuePhoneHref = `tel:${venuePhone.replace(/[^\d+]/g, "")}`;
     screen.innerHTML = `
       <section class="home-hero">
         <div class="hero-content">
@@ -304,36 +305,38 @@
         </div>
       </section>
 
-      <div class="quick-ticket">
-        <div class="ticket-topline">
-          <strong>选择开球日</strong>
-          <span>未来 7 天</span>
-        </div>
-        <div class="date-strip" aria-label="选择预约日期">
-          ${dates
-            .map(
-              (item) => `
-                <button class="date-chip ${item.key === homeDate ? "is-active" : ""}" type="button" data-action="home-date" data-date="${item.key}" aria-pressed="${item.key === homeDate}">
-                  <span>${PitchStore.relativeDate(item.key)}</span>
-                  <strong>${item.day}</strong>
-                  <small>${item.available}场可订</small>
-                </button>`
-            )
-            .join("")}
-        </div>
-        <div class="ticket-rule"></div>
-        <div class="availability-line">
-          <div class="availability-copy">
-            <span>${PitchStore.shortDate(selectedDate.key)} ${selectedDate.weekday}</span>
-            <strong>还有 ${selectedDate.available} 个时段可预约</strong>
+      <section class="quick-entry" aria-label="今日空场预订">
+        <div class="quick-entry__top">
+          <div class="quick-entry__status">
+            <span class="quick-entry__eyebrow">${icon("calendar")}今日可订</span>
+            <div class="quick-entry__count"><strong>${availableCount}</strong><span>场可选</span></div>
           </div>
-          <button class="primary-button" type="button" data-action="book-date" data-date="${selectedDate.key}">
-            查看空场 ${icon("arrowRight")}
-          </button>
+          <span class="quick-entry__live"><i></i>实时场次</span>
         </div>
-      </div>
+        <button class="quick-entry__action" type="button" data-action="book-date" data-date="${homeDate}">
+          <span class="quick-entry__action-copy">
+            <strong>点击此处开始选择场次</strong>
+            <small>11 片七人制 · 半场 ¥300 起</small>
+          </span>
+          <span class="quick-entry__action-arrow">${icon("arrowRight")}</span>
+        </button>
+        ${
+          venuePhone
+            ? `<a class="quick-entry__contact" href="${escapeHTML(venuePhoneHref)}" aria-label="拨打球场电话 ${escapeHTML(venuePhone)}">
+                <span class="quick-entry__contact-main">
+                  <span class="quick-entry__contact-icon">${icon("phone")}</span>
+                  <span class="quick-entry__contact-copy">
+                    <small>球场电话</small>
+                    <strong>${escapeHTML(venuePhone)}</strong>
+                  </span>
+                </span>
+                <span class="quick-entry__contact-action">拨打${icon("arrowRight")}</span>
+              </a>`
+            : ""
+        }
+      </section>
 
-      <div class="screen-content">
+      <div class="screen-content home-content">
         <section class="section">
           <div class="section-heading">
             <div>
@@ -360,11 +363,11 @@
           <div class="night-poster">
             <div class="night-poster__image" role="img" aria-label="滨江足球公园夜间球场"></div>
             <div class="night-poster__copy">
-              <span>WORKDAY FOOTBALL</span>
+              <span>夜场预订</span>
               <h3>下班别急着回家，<br />你的队友已经在群里集合。</h3>
               <div class="night-poster__meta">
                 <span>夜场 18:00 后 · 灯光全开</span>
-                <button type="button" data-action="book-evening" data-date="${homeDate}">约夜场</button>
+                <button type="button" data-action="book-evening" data-date="${homeDate}">约夜场 ${icon("arrowRight")}</button>
               </div>
             </div>
           </div>
@@ -898,64 +901,93 @@
       const isClosed = slot.status === "closed";
       const isFull = occupied >= 2;
       const isJoin = occupied === 1;
-      const stateClass = isClosed || isFull ? "is-full" : isJoin ? "is-join" : "is-open";
+      const stateClass = isClosed ? "is-full is-closed" : isFull ? "is-full" : isJoin ? "is-join" : "is-open";
       const stateLabel = isClosed ? "关闭" : isFull ? "满场" : isJoin ? "约球" : "空场";
       const courtNumber = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一"][pitchIndex] || String(pitchIndex + 1);
+      const jerseyPalette = {
+        白色: "#f8f7f0",
+        黑色: "#1b2520",
+        绿色: "#2f7d56",
+        红色: "#d94b43",
+        蓝色: "#3f6fba",
+        黄色: "#e9c447",
+      };
+      const renderRealTeam = (team, role) => {
+        const display = team || { name: "待定", level: "待确认", jerseyColor: "待确认" };
+        return `
+          <div class="field-team-plate">
+            <span class="field-team-plate__role">${role}</span>
+            <div class="field-team-plate__name">
+              <i class="field-team-plate__jersey" style="--jersey:${jerseyPalette[display.jerseyColor] || "#d7d5cc"}"></i>
+              <strong>${escapeHTML(display.name)}</strong>
+            </div>
+            <small>${escapeHTML(display.level)} · ${escapeHTML(display.jerseyColor)}球衣</small>
+          </div>`;
+      };
+      const renderEmptyTeam = (role, title, note, modifier = "") => `
+        <div class="field-team-plate field-team-plate--empty ${modifier}">
+          <span class="field-team-plate__role">${role}</span>
+          <div class="field-team-plate__name"><strong>${title}</strong></div>
+          <small>${note}</small>
+        </div>`;
+      const leftTeam = isFull
+        ? renderRealTeam(displayTeams[0], "主队")
+        : isJoin
+          ? renderRealTeam(displayTeams[0], "已预订")
+          : renderEmptyTeam(
+              "主队",
+              isClosed ? "暂未开放" : "你的球队",
+              isClosed ? "该场次不可预订" : "可订半场 / 全场"
+            );
+      const rightTeam = isFull
+        ? renderRealTeam(displayTeams[1], "客队")
+        : isJoin
+          ? renderEmptyTeam("客队", "你的球队", "剩余半场可用", "field-team-plate--you")
+          : renderEmptyTeam(
+              "客队",
+              isClosed ? "等待开放" : "待约战",
+              isClosed ? "请选择其他场地" : "等你来组队"
+            );
+      const centerMark = isFull || isJoin ? "<span>VS</span>" : icon("ball");
       return `
         <article class="field-choice-card ${stateClass}" data-date="${date}" data-pitch="${pitch.id}" data-time="${selectedTime}">
           <header class="field-choice-card__head">
-            <div>
-              <strong>${escapeHTML(pitch.shortName)}</strong>
-              <span>${courtNumber}号场</span>
+            <div class="field-choice-card__identity">
+              <span class="field-choice-card__code">${escapeHTML(pitch.shortName)}</span>
+              <div class="field-choice-card__name">
+                <strong>${courtNumber}号场</strong>
+                <span>七人制 · ${escapeHTML(pitch.area)}</span>
+              </div>
             </div>
-            <span>${escapeHTML(pitch.area)}</span>
+            <span class="field-choice-card__badge">${stateLabel}</span>
           </header>
           <div class="field-choice-card__body">
-            <div class="field-choice-card__state">
-              <span>${stateLabel}</span>
-              ${
-                isClosed
-                  ? `<small>该场次暂不开放</small>`
-                  : isFull
-                    ? `<small>当前时段已约满</small>`
-                    : isJoin
-                      ? `<small>已有一队预订半场</small>`
-                      : `<small>当前无人，可立即预订</small>`
-              }
+            <div class="field-pitch-duel" aria-label="${stateLabel}球场对垒示意">
+              ${leftTeam}
+              <span class="field-pitch-duel__center" aria-hidden="true">${centerMark}</span>
+              ${rightTeam}
             </div>
-            ${
-              isJoin || isFull
-                ? `<div class="field-choice-card__teams">
-                    ${displayTeams
-                      .map(
-                        (team) => `
-                          <div class="field-team-line">
-                            <span class="field-team-line__jersey" style="--jersey:${
-                              {
-                                白色: "#f8f7f0",
-                                黑色: "#1b2520",
-                                绿色: "#2f7d56",
-                                红色: "#d94b43",
-                                蓝色: "#3f6fba",
-                                黄色: "#e9c447",
-                              }[team.jerseyColor] || "#d7d5cc"
-                            }"></span>
-                            <div><strong>${escapeHTML(team.name)}</strong><small>${escapeHTML(team.level)} · ${escapeHTML(team.jerseyColor)}球衣</small></div>
-                          </div>`
-                      )
-                      .join("")}
-                  </div>`
-                : `<div class="field-choice-card__price">
-                    <span>半场 <strong>${PitchStore.money(slot.halfPrice)}</strong></span>
-                    <span>全场 <strong>${PitchStore.money(slot.fullPrice)}</strong></span>
-                  </div>`
-            }
           </div>
           <footer class="field-choice-card__foot">
             ${
               isClosed || isFull
-                ? `<span class="field-choice-card__disabled">${stateLabel}</span>`
-                : `<button type="button" data-action="prebook-session" data-time="${selectedTime}" data-pitch="${pitch.id}" data-date="${date}">${isJoin ? "加入约球" : "预订场地"}</button>`
+                ? `<div class="field-card-pricing field-card-pricing--single field-card-pricing--status">
+                    <div><span>本时段</span><strong>${isClosed ? "暂不开放" : "双方已就位"}</strong></div>
+                  </div>
+                  <span class="field-choice-card__disabled">${stateLabel}</span>`
+                : `${
+                    isJoin
+                      ? `<div class="field-card-pricing field-card-pricing--single">
+                          <div><span>剩余半场</span><strong>${PitchStore.money(slot.halfPrice)}</strong></div>
+                        </div>`
+                      : `<div class="field-card-pricing">
+                          <div><span>半场</span><strong>${PitchStore.money(slot.halfPrice)}</strong></div>
+                          <div><span>全场</span><strong>${PitchStore.money(slot.fullPrice)}</strong></div>
+                        </div>`
+                  }
+                  <button type="button" data-action="prebook-session" data-time="${selectedTime}" data-pitch="${pitch.id}" data-date="${date}">
+                    <span>${isJoin ? "加入约球" : "预订场地"}</span>${icon("arrowRight")}
+                  </button>`
             }
           </footer>
         </article>`;
@@ -1345,6 +1377,12 @@
     const cart = beverageCart(state);
     const grandTotal = Number(draft.amount) + cart.amount;
     const joinedHalf = Boolean(draft.opponents?.length);
+    const selectedPitch = state.pitches?.find((item) => item.id === draft.pitchId);
+    const pitchCode = draft.pitchId || selectedPitch?.id || "场地";
+    const pitchArea = selectedPitch?.area || "50m × 30m";
+    const startTime = times[0];
+    const endTime = draft.endTime || PitchStore.endTimeFor(startTime, 2);
+    const bookingStage = joinedHalf ? "约球" : draft.mode === "full" ? "全场" : "半场";
     screen.innerHTML = `
       <div class="screen-content screen-content--with-sticky screen-content--flush">
         <div class="confirm-stepbar" aria-label="订单进度">
@@ -1353,24 +1391,47 @@
           <span><i>3</i>提交支付</span>
         </div>
         <article class="ticket-card">
-          <div class="ticket-card__main">
-            <div class="ticket-card__eyebrow">
-              <span>${escapeHTML(state.venue.name)}</span>
-              <strong>${modeLabel(draft.mode)}</strong>
+          <div class="ticket-card__hero">
+            <div class="ticket-card__topline">
+              <span class="ticket-card__venue">${icon("mapPin")}<span>${escapeHTML(state.venue.name)}</span></span>
+              <span class="ticket-card__badge">${bookingStage}</span>
             </div>
-            <h2 class="ticket-card__title">${escapeHTML(draft.pitchName)}</h2>
-            <div class="ticket-card__meta">
-              <div><span>开球时间</span><strong>${times[0]}—${draft.endTime || PitchStore.endTimeFor(times[0], 2)}</strong></div>
-              <div><span>预约日期</span><strong>${PitchStore.shortDate(draft.date)} ${PitchStore.weekday(draft.date)}</strong></div>
-              <div><span>球队人数</span><strong>${draft.pitchCapacity || "-"} 人 / 队</strong></div>
+            <div class="ticket-card__identity">
+              <span class="ticket-card__pitch-badge">${escapeHTML(pitchCode)}</span>
+              <div class="ticket-card__pitch-info">
+                <span class="ticket-card__pitch-label">已选场地</span>
+                <h2 class="ticket-card__title">七人制灯光场</h2>
+                <p>${escapeHTML(pitchArea)} · ${draft.pitchCapacity || "-"} 人 / 队</p>
+              </div>
             </div>
+            <div class="ticket-card__schedule">
+              <div class="ticket-card__schedule-item ticket-card__schedule-item--time">
+                <span>${icon("clock")}开球时间</span>
+                <strong>${startTime}<i>—</i>${endTime}</strong>
+              </div>
+              <div class="ticket-card__schedule-item ticket-card__schedule-item--date">
+                <span>${icon("calendar")}预约日期</span>
+                <strong><span>${PitchStore.shortDate(draft.date)}</span><small>${PitchStore.weekday(draft.date)}</small></strong>
+              </div>
+            </div>
+          </div>
+          <div class="ticket-card__booking ${joinedHalf ? "ticket-card__booking--joined" : ""}">
             ${
               joinedHalf
-                ? `<div class="confirm-fixed-price">
-                    <span>该时段已有球队，剩余半场可加入</span>
+                ? `<div class="ticket-card__join-copy">
+                    <span class="ticket-card__join-status"><i></i>可加入约战</span>
+                    <strong>已有球队预订半场</strong>
+                    <p>加入后占用剩余半场，与现有球队组成全场对阵</p>
+                  </div>
+                  <div class="ticket-card__join-price">
+                    <span>半场费用</span>
                     <strong>${PitchStore.money(draft.halfPrice || draft.amount)}</strong>
                   </div>`
-                : `<div class="confirm-mode-choice" role="group" aria-label="选择半场或全场">
+                : `<div class="ticket-card__booking-head">
+                    <span>选择预订方式</span>
+                    <small>按球队数量计费</small>
+                  </div>
+                  <div class="confirm-mode-choice" role="group" aria-label="选择半场或全场">
                     <button class="${draft.mode === "half" ? "is-active" : ""}" type="button" data-action="confirm-booking-mode" data-mode="half" aria-pressed="${draft.mode === "half"}">
                       <span>定半场 <small>1 支球队</small></span>
                       <strong>${PitchStore.money(draft.halfPrice || draft.amount)}</strong>
@@ -1381,37 +1442,6 @@
                     </button>
                   </div>`
             }
-            <div class="ticket-matchup">
-              <div class="ticket-matchup__team">
-                <span>${draft.mode === "full" ? "主队" : "我方球队"}</span>
-                <strong id="confirm-team-preview">${escapeHTML(confirmFormState.team || draft.teamName || "待填写")}</strong>
-                <small id="confirm-team-meta">${escapeHTML(confirmFormState.teamLevel)} · ${escapeHTML(confirmFormState.jerseyColor)}球衣</small>
-              </div>
-              <span class="ticket-matchup__vs">VS</span>
-              <div class="ticket-matchup__team ticket-matchup__team--opponent">
-                ${
-                  draft.mode === "full"
-                    ? `<span>客队</span>
-                       <strong id="confirm-team2-preview">${escapeHTML(confirmFormState.team2 || "待填写")}</strong>
-                       <small id="confirm-team2-meta">${escapeHTML(confirmFormState.team2Level)} · ${escapeHTML(confirmFormState.team2JerseyColor)}球衣</small>`
-                    : draft.opponents?.length
-                    ? draft.opponents
-                        .map(
-                          (team) => `
-                            <span>已约对手</span>
-                            <strong>${escapeHTML(team.teamName)}</strong>
-                            <small>${escapeHTML(team.teamLevel)} · ${escapeHTML(team.jerseyColor)}球衣</small>`
-                        )
-                        .join("")
-                    : `<span>对手球队</span><strong>等待约战</strong><small>提交后展示你的球队信息</small>`
-                }
-              </div>
-            </div>
-          </div>
-          <div class="ticket-card__perforation"></div>
-          <div class="ticket-card__bottom">
-            <span>${modeLabel(draft.mode)} · ${draft.durationHours || 2} 小时</span>
-            <strong>${PitchStore.money(draft.amount)}</strong>
           </div>
         </article>
 
@@ -2459,26 +2489,6 @@
     const field = event.target.dataset.confirmField;
     if (field) {
       confirmFormState[field] = event.target.value;
-      if (field === "team") {
-        const preview = document.getElementById("confirm-team-preview");
-        if (preview) preview.textContent = event.target.value || "待填写";
-      }
-      if (field === "team2") {
-        const preview = document.getElementById("confirm-team2-preview");
-        if (preview) preview.textContent = event.target.value || "待填写";
-      }
-      if (field === "teamLevel" || field === "jerseyColor") {
-        const preview = document.getElementById("confirm-team-meta");
-        if (preview) {
-          preview.textContent = `${confirmFormState.teamLevel} · ${confirmFormState.jerseyColor}球衣`;
-        }
-      }
-      if (field === "team2Level" || field === "team2JerseyColor") {
-        const preview = document.getElementById("confirm-team2-meta");
-        if (preview) {
-          preview.textContent = `${confirmFormState.team2Level} · ${confirmFormState.team2JerseyColor}球衣`;
-        }
-      }
     }
   });
 
