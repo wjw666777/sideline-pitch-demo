@@ -1,5 +1,5 @@
 <view class="tabbar">
-  <view
+  <button
     wx:for="{{items}}"
     wx:key="path"
     class="tabbar__item {{active === index ? 'is-active' : ''}}"
@@ -13,5 +13,5 @@
       mode="aspectFit"
     />
     <text class="tabbar__label">{{item.text}}</text>
-  </view>
+  </button>
 </view>

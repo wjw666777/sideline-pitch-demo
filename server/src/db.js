@@ -1,15 +1,8 @@
 const bcrypt = require("bcryptjs");
 const mysql = require("mysql2/promise");
+const { sessionsForDate } = require("./booking");
 
 const HOURS = [
-  "08:00",
-  "09:00",
-  "10:00",
-  "11:00",
-  "12:00",
-  "13:00",
-  "14:00",
-  "15:00",
   "16:00",
   "17:00",
   "18:00",
@@ -95,6 +88,9 @@ const schemaStatements = [
     slogan VARCHAR(160) NOT NULL,
     address VARCHAR(255) NOT NULL,
     phone VARCHAR(40) NOT NULL,
+    navigation_address VARCHAR(255) NULL,
+    latitude DECIMAL(10,7) NULL,
+    longitude DECIMAL(10,7) NULL,
     open_time CHAR(5) NOT NULL DEFAULT '08:00',
     close_time CHAR(5) NOT NULL DEFAULT '23:00',
     rating DECIMAL(2,1) NOT NULL DEFAULT 4.9,
@@ -131,6 +127,7 @@ const schemaStatements = [
     stock INT NOT NULL DEFAULT 0,
     active TINYINT(1) NOT NULL DEFAULT 1,
     pinned TINYINT(1) NOT NULL DEFAULT 0,
+    image MEDIUMTEXT NULL,
     sort_order INT NOT NULL DEFAULT 0,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
@@ -165,6 +162,8 @@ const schemaStatements = [
     start_time CHAR(5) NOT NULL,
     end_time CHAR(5) NOT NULL,
     duration_hours TINYINT NOT NULL,
+    mode ENUM('half','full') NOT NULL DEFAULT 'half',
+    teams_json JSON NULL,
     court_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
     beverage_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
     amount DECIMAL(10,2) NOT NULL,
@@ -203,7 +202,9 @@ const schemaStatements = [
     booking_date DATE NOT NULL,
     pitch_id VARCHAR(20) NOT NULL,
     start_time CHAR(5) NOT NULL,
-    price DECIMAL(10,2) NOT NULL,
+    price DECIMAL(10,2) NOT NULL DEFAULT 0,
+    half_price DECIMAL(10,2) NOT NULL DEFAULT 0,
+    full_price DECIMAL(10,2) NOT NULL DEFAULT 0,
     status ENUM('available','held','booked','closed') NOT NULL DEFAULT 'available',
     order_id CHAR(36) NULL,
     note VARCHAR(120) NULL,
@@ -218,7 +219,7 @@ const schemaStatements = [
     start_time CHAR(5) NOT NULL,
     price DECIMAL(10,2) NOT NULL,
     PRIMARY KEY (order_id, slot_id),
-    UNIQUE KEY uk_order_slot (slot_id),
+    INDEX idx_order_slots_slot (slot_id),
     CONSTRAINT fk_order_slots_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     CONSTRAINT fk_order_slots_slot FOREIGN KEY (slot_id) REFERENCES slot_inventory(id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
@@ -268,30 +269,34 @@ function slotPrice(pitch, date, time) {
 async function seedData(connection = pool) {
   await connection.query(
     `INSERT IGNORE INTO venues
-      (id, name, slogan, address, phone, open_time, close_time, rating, review_count, description, tags_json)
-      VALUES (1, ?, ?, ?, ?, '08:00', '23:00', 4.9, 326, ?, ?)`,
+      (id, name, slogan, address, phone, navigation_address, latitude, longitude,
+       open_time, close_time, rating, review_count, description, tags_json)
+      VALUES (1, ?, ?, ?, ?, ?, ?, ?, '08:00', '23:00', 4.9, 326, ?, ?)`,
     [
       "边线·足球公园",
       "灯光亮起，马上开球",
       "海口市琼山区滨江足球场",
       "0898-6680 1888",
+      "海南省海口市琼山区滨江路滨江足球馆",
+      19.9805601,
+      110.395066,
       "海口琼山滨江灯光球场，11 片场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。",
       JSON.stringify(["FIFA认证草", "夜间灯光", "免费停车", "更衣淋浴"]),
     ]
   );
 
   const pitchDefinitions = [
-    ["A1", "A", "1-1", "vertical"],
-    ["A2", "A", "1-2", "vertical"],
-    ["A3", "A", "1-3", "vertical"],
-    ["A4", "A", "1-4", "vertical"],
+    ["A1", "A", "1-1", "horizontal"],
+    ["A2", "A", "1-2", "horizontal"],
+    ["A3", "A", "1-3", "horizontal"],
+    ["A4", "A", "1-4", "horizontal"],
     ["B1", "B", "2号场", "horizontal"],
     ["B2", "B", "3号场", "horizontal"],
     ["B3", "B", "4号场", "horizontal"],
-    ["C1", "C", "5-1", "horizontal"],
-    ["C2", "C", "5-2", "horizontal"],
-    ["C3", "C", "5-3", "horizontal"],
-    ["C4", "C", "5-4", "horizontal"],
+    ["C1", "C", "5-1", "vertical"],
+    ["C2", "C", "5-2", "vertical"],
+    ["C3", "C", "5-3", "vertical"],
+    ["C4", "C", "5-4", "vertical"],
   ];
   const pitches = pitchDefinitions.map(([id, zone, sourceLabel, orientation], index) => [
     id,
@@ -320,10 +325,7 @@ async function seedData(connection = pool) {
   }
 
   const beverages = [
-    ["BEV-WATER", "矿泉水", "饮用水", "水", 3, 60, 24, 480, 1, 1, 1],
-    ["BEV-SPORT", "运动饮料", "功能饮料", "能", 6, 132, 24, 288, 1, 1, 2],
-    ["BEV-COLA", "可乐", "碳酸饮料", "乐", 4, 90, 24, 240, 1, 1, 3],
-    ["BEV-TEA", "冰红茶", "茶饮料", "茶", 4, 84, 24, 192, 1, 0, 4],
+    ["BEV-WATER", "矿泉水", "饮用水", "水", 0, 20, 24, 480, 1, 1, 1],
   ];
   for (const beverage of beverages) {
     await connection.query(
@@ -345,11 +347,11 @@ async function seedData(connection = pool) {
 
   const settings = {
     minDuration: 1,
-    maxDuration: 3,
+    maxDuration: 1,
     refundHours: 12,
     autoCancelMinutes: 15,
-    allowMultipleHours: true,
-    maxPinnedBeverages: 3,
+    allowMultipleHours: false,
+    maxPinnedBeverages: 1,
     announcement: "雨天取消可全额退款，开赛前 12 小时可申请退款。",
     servicePhone: "0898-6680 1888",
   };
@@ -366,8 +368,16 @@ async function ensureInventory(days = 16, connection = pool) {
   for (let dayIndex = 0; dayIndex < days; dayIndex += 1) {
     const date = dateKey(addDays(start, dayIndex));
     for (const pitch of pitches) {
-      for (const time of HOURS) {
-        rows.push([date, pitch.id, time, slotPrice(pitch, date, time), "available"]);
+      for (const session of sessionsForDate(date)) {
+        rows.push([
+          date,
+          pitch.id,
+          session.start,
+          session.fullPrice,
+          session.halfPrice,
+          session.fullPrice,
+          "available",
+        ]);
       }
     }
   }
@@ -375,7 +385,13 @@ async function ensureInventory(days = 16, connection = pool) {
   for (let index = 0; index < rows.length; index += chunkSize) {
     const chunk = rows.slice(index, index + chunkSize);
     await connection.query(
-      `INSERT IGNORE INTO slot_inventory (booking_date, pitch_id, start_time, price, status) VALUES ?`,
+      `INSERT INTO slot_inventory
+        (booking_date, pitch_id, start_time, price, half_price, full_price, status)
+       VALUES ?
+       ON DUPLICATE KEY UPDATE
+         price = VALUES(price),
+         half_price = VALUES(half_price),
+         full_price = VALUES(full_price)`,
       [chunk]
     );
   }
@@ -385,6 +401,26 @@ async function ensureColumn(connection, table, column, definition) {
   const [rows] = await connection.query(`SHOW COLUMNS FROM \`${table}\` LIKE ?`, [column]);
   if (!rows.length) {
     await connection.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+  }
+}
+
+async function ensureIndex(connection, table, indexName, definition) {
+  const [rows] = await connection.query(
+    `SHOW INDEX FROM \`${table}\` WHERE Key_name = ?`,
+    [indexName]
+  );
+  if (!rows.length) {
+    await connection.query(`ALTER TABLE \`${table}\` ADD ${definition}`);
+  }
+}
+
+async function dropIndexIfExists(connection, table, indexName) {
+  const [rows] = await connection.query(
+    `SHOW INDEX FROM \`${table}\` WHERE Key_name = ?`,
+    [indexName]
+  );
+  if (rows.length) {
+    await connection.query(`ALTER TABLE \`${table}\` DROP INDEX \`${indexName}\``);
   }
 }
 
@@ -409,6 +445,36 @@ async function migrateSchema(connection) {
     "beverage_amount",
     "DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER court_amount"
   );
+  await ensureColumn(connection, "venues", "navigation_address", "VARCHAR(255) NULL");
+  await ensureColumn(connection, "venues", "latitude", "DECIMAL(10,7) NULL");
+  await ensureColumn(connection, "venues", "longitude", "DECIMAL(10,7) NULL");
+  await ensureColumn(connection, "beverages", "image", "MEDIUMTEXT NULL");
+  await ensureColumn(
+    connection,
+    "orders",
+    "mode",
+    "ENUM('half','full') NOT NULL DEFAULT 'half' AFTER duration_hours"
+  );
+  await ensureColumn(connection, "orders", "teams_json", "JSON NULL AFTER mode");
+  await ensureColumn(
+    connection,
+    "slot_inventory",
+    "half_price",
+    "DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER price"
+  );
+  await ensureColumn(
+    connection,
+    "slot_inventory",
+    "full_price",
+    "DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER half_price"
+  );
+  await ensureIndex(
+    connection,
+    "order_slots",
+    "idx_order_slots_slot",
+    "INDEX idx_order_slots_slot (slot_id)"
+  );
+  await dropIndexIfExists(connection, "order_slots", "uk_order_slot");
 }
 
 async function migrateBusinessDefaults(connection) {
@@ -417,17 +483,17 @@ async function migrateBusinessDefaults(connection) {
   );
   if (!markerRows.length) {
     const pitchDefinitions = [
-      ["A1", "A", "1-1", "vertical"],
-      ["A2", "A", "1-2", "vertical"],
-      ["A3", "A", "1-3", "vertical"],
-      ["A4", "A", "1-4", "vertical"],
+      ["A1", "A", "1-1", "horizontal"],
+      ["A2", "A", "1-2", "horizontal"],
+      ["A3", "A", "1-3", "horizontal"],
+      ["A4", "A", "1-4", "horizontal"],
       ["B1", "B", "2号场", "horizontal"],
       ["B2", "B", "3号场", "horizontal"],
       ["B3", "B", "4号场", "horizontal"],
-      ["C1", "C", "5-1", "horizontal"],
-      ["C2", "C", "5-2", "horizontal"],
-      ["C3", "C", "5-3", "horizontal"],
-      ["C4", "C", "5-4", "horizontal"],
+      ["C1", "C", "5-1", "vertical"],
+      ["C2", "C", "5-2", "vertical"],
+      ["C3", "C", "5-3", "vertical"],
+      ["C4", "C", "5-4", "vertical"],
     ];
     for (const [index, [id, zone, sourceLabel, orientation]] of pitchDefinitions.entries()) {
       const feature = `${sourceLabel}${orientation === "vertical" ? "竖放" : "横放"}`;
@@ -462,6 +528,72 @@ async function migrateBusinessDefaults(connection) {
      WHERE id = 1 AND description LIKE '%6 片场地%'`,
     ["海口琼山滨江灯光球场，11 片场地全年开放。标准缓冲层草皮、专业照明和独立更衣区，让每周约球更省心。"]
   );
+
+  const [alignmentRows] = await connection.query(
+    "SELECT setting_key FROM settings WHERE setting_key = 'migration_demo_alignment_v1'"
+  );
+  if (!alignmentRows.length) {
+    const pitchDefinitions = [
+      ["A1", "A", "1-1", "horizontal"],
+      ["A2", "A", "1-2", "horizontal"],
+      ["A3", "A", "1-3", "horizontal"],
+      ["A4", "A", "1-4", "horizontal"],
+      ["B1", "B", "2号场", "horizontal"],
+      ["B2", "B", "3号场", "horizontal"],
+      ["B3", "B", "4号场", "horizontal"],
+      ["C1", "C", "5-1", "vertical"],
+      ["C2", "C", "5-2", "vertical"],
+      ["C3", "C", "5-3", "vertical"],
+      ["C4", "C", "5-4", "vertical"],
+    ];
+    for (const [index, [id, zone, sourceLabel, orientation]] of pitchDefinitions.entries()) {
+      const feature = `${sourceLabel}${orientation === "vertical" ? "竖放" : "横放"}`;
+      await connection.query(
+        `UPDATE pitches
+         SET name = ?, short_name = ?, type = '7人制', surface = 'FIFA认证人造草',
+             base_price = 300, capacity = 14, area = '50m × 30m', feature = ?,
+             status = 'active', zone = ?, source_label = ?, orientation = ?, sort_order = ?
+         WHERE id = ?`,
+        [`${id} · 七人制`, id, feature, zone, sourceLabel, orientation, index + 1, id]
+      );
+    }
+    await connection.query(
+      `UPDATE venues
+       SET navigation_address = COALESCE(navigation_address, ?),
+           latitude = COALESCE(latitude, ?),
+           longitude = COALESCE(longitude, ?)
+       WHERE id = 1`,
+      ["海南省海口市琼山区滨江路滨江足球馆", 19.9805601, 110.395066]
+    );
+    await connection.query(
+      `UPDATE beverages
+       SET name = '矿泉水', category = '饮用水', mark = '水',
+           bottle_price = 0, box_price = 20, units_per_box = 24, stock = 480,
+           active = 1, pinned = 1, sort_order = 1
+       WHERE id = 'BEV-WATER'`
+    );
+    await connection.query(
+      "UPDATE beverages SET active = 0, pinned = 0 WHERE id <> 'BEV-WATER'"
+    );
+    await connection.query(
+      `UPDATE settings
+       SET value_json = JSON_SET(
+         value_json,
+         '$.minDuration', 1,
+         '$.maxDuration', 1,
+         '$.allowMultipleHours', false,
+         '$.maxPinnedBeverages', 1,
+         '$.servicePhone', '0898-6680 1888'
+       )
+       WHERE setting_key = 'booking_rules'`
+    );
+    await connection.query(
+      "UPDATE slot_inventory SET status = 'available', order_id = NULL WHERE status IN ('held','booked')"
+    );
+    await connection.query(
+      "INSERT INTO settings (setting_key, value_json) VALUES ('migration_demo_alignment_v1', JSON_OBJECT('applied', true))"
+    );
+  }
 }
 
 async function initDatabase() {

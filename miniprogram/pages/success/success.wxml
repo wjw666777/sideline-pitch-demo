@@ -7,9 +7,9 @@
     <view class="pitch-hero-card" style="text-align:left;margin-top:44rpx">
       <text class="pitch-hero-card__eyebrow">{{order.venueName}}</text>
       <view class="pitch-hero-card__title">{{order.pitchName}}</view>
-      <view class="pitch-hero-card__desc">{{order.dateText}} · {{order.startTime}}—{{order.endTime}}</view>
+      <view class="pitch-hero-card__desc">{{order.dateText}} · {{order.startTime}}—{{order.endTime}} · {{order.modeText}}</view>
       <view class="pitch-hero-card__stats">
-        <view><text>时长</text><strong>{{order.durationHours}} 小时</strong></view>
+        <view><text>方式</text><strong>{{order.modeText}}</strong></view>
         <view><text>金额</text><strong>{{order.amountText}}</strong></view>
         <view><text>状态</text><strong>{{order.statusText}}</strong></view>
       </view>

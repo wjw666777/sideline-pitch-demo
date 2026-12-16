@@ -1,11 +1,11 @@
-<view class="page">
-  <view class="container">
-    <scroll-view class="date-strip" scroll-x enhanced show-scrollbar="{{false}}">
+<view class="page booking-page">
+  <view class="booking-content">
+    <scroll-view class="date-strip booking-dates" scroll-x enhanced show-scrollbar="{{false}}">
       <view class="date-row">
         <view
           wx:for="{{dates}}"
           wx:key="date"
-          class="date-chip {{selectedDate === item.date ? 'is-active' : ''}}"
+          class="date-chip booking-date {{selectedDate === item.date ? 'is-active' : ''}}"
           data-date="{{item.date}}"
           bind:tap="chooseDate"
         >
@@ -16,30 +16,149 @@
       </view>
     </scroll-view>
 
-    <view class="pitch-grid">
-      <view
-        wx:for="{{pitches}}"
-        wx:key="id"
-        class="pitch-choice {{selectedPitchId === item.id ? 'is-active' : ''}}"
-        hover-class="pitch-choice--pressed"
-        role="button"
-        aria-pressed="{{selectedPitchId === item.id}}"
-        data-id="{{item.id}}"
-        bind:tap="choosePitch"
-      >
-        <text class="pitch-choice__name">{{item.shortName}}</text>
-        <text class="pitch-choice__meta">{{item.area}}</text>
-        <text class="pitch-choice__available">{{item.availableCount}}个空场</text>
+    <view wx:if="{{currentSession}}" class="booking-hero">
+      <view class="booking-hero__eyebrow">{{selectedDateText}}</view>
+      <view class="booking-hero__time">{{currentSession.startTime}}–{{currentSession.endTime}}</view>
+      <view class="booking-hero__desc">先选择开球时段，再从下面挑一块适合的场地。</view>
+      <view class="booking-hero__stats">
+        <view><text>开放场地</text><strong>{{currentSession.pitches.length}}</strong></view>
+        <view><text>可预订</text><strong>{{currentSession.openCount}}</strong></view>
+        <view><text>可约球</text><strong>{{currentSession.joinCount}}</strong></view>
       </view>
     </view>
 
-    <view class="court-map-card">
-      <view class="section-head" style="margin-bottom:16rpx">
+    <view wx:if="{{sessions.length}}" class="time-panel">
+      <view class="time-panel__head">
         <view>
-          <view class="section-title" style="font-size:30rpx">球场分布</view>
-          <view class="section-subtitle">点击球场可快速切换</view>
+          <text class="time-panel__eyebrow">TIME SLOT</text>
+          <text class="time-panel__title">选择时间段</text>
         </view>
-        <text class="court-map-current">当前 {{selectedPitchId}} · {{selectedPitchOrientationText}}</text>
+        <text class="time-panel__hint">固定 2 小时</text>
+      </view>
+      <view class="time-options">
+        <button
+          wx:for="{{sessions}}"
+          wx:key="startTime"
+          class="time-option {{selectedTime === item.startTime ? 'is-active' : ''}}"
+          data-time="{{item.startTime}}"
+          bind:tap="chooseTime"
+        >
+          <text class="time-option__range">{{item.rangeText}}</text>
+          <text class="time-option__count">{{item.bookableCount}} 场可订</text>
+        </button>
+      </view>
+    </view>
+
+    <view wx:if="{{currentSession}}" class="court-options-head">
+      <view>
+        <text class="court-options-head__eyebrow">COURT OPTIONS</text>
+        <text class="court-options-head__title">{{selectedTime}} 可选择场地</text>
+      </view>
+      <text class="court-options-head__summary">{{currentSession.openCount}} 片空场 · {{currentSession.joinCount}} 片可约球</text>
+    </view>
+
+    <view wx:if="{{loading}}" class="empty">
+      <view class="empty__mark">场</view>
+      <view class="empty__title">正在查询空场</view>
+    </view>
+
+    <view wx:elif="{{currentSession}}" class="field-board">
+      <view
+        wx:for="{{currentSession.pitches}}"
+        wx:key="id"
+        class="field-card {{item.statusClass}}"
+        data-pitch="{{item.id}}"
+        data-time="{{selectedTime}}"
+      >
+        <view class="field-card__head">
+          <view class="field-card__identity">
+            <view class="field-card__code">{{item.shortName}}</view>
+            <view class="field-card__name">
+              <text class="field-card__court">{{item.courtLabel}}</text>
+              <text class="field-card__meta">七人制 · {{item.area}}</text>
+            </view>
+          </view>
+          <view class="field-card__badge">{{item.statusLabel}}</view>
+        </view>
+
+        <view class="field-duel">
+          <view class="duel-team {{item.left.isReal ? '' : 'duel-team--empty ' + item.left.modifier}}">
+            <text class="duel-team__role">{{item.left.role}}</text>
+            <view wx:if="{{item.left.isReal}}" class="duel-team__name">
+              <view class="duel-team__dot" style="background:{{item.left.tone}};"></view>
+              <text class="duel-team__title">{{item.left.name}}</text>
+            </view>
+            <view wx:else class="duel-team__name">
+              <text class="duel-team__title duel-team__title--empty">{{item.left.title}}</text>
+            </view>
+            <text class="duel-team__meta">{{item.left.isReal ? item.left.meta : item.left.note}}</text>
+          </view>
+
+          <view class="field-duel__center">
+            <text>{{item.centerMark}}</text>
+          </view>
+
+          <view class="duel-team {{item.right.isReal ? '' : 'duel-team--empty ' + item.right.modifier}}">
+            <text class="duel-team__role">{{item.right.role}}</text>
+            <view wx:if="{{item.right.isReal}}" class="duel-team__name">
+              <view class="duel-team__dot" style="background:{{item.right.tone}};"></view>
+              <text class="duel-team__title">{{item.right.name}}</text>
+            </view>
+            <view wx:else class="duel-team__name">
+              <text class="duel-team__title duel-team__title--empty">{{item.right.title}}</text>
+            </view>
+            <text class="duel-team__meta">{{item.right.isReal ? item.right.meta : item.right.note}}</text>
+          </view>
+        </view>
+
+        <view class="field-card__foot">
+          <block wx:if="{{item.canBook}}">
+            <view wx:if="{{item.status === 'join'}}" class="field-pricing field-pricing--single">
+              <text class="field-pricing__label">剩余半场</text>
+              <text class="field-pricing__price field-pricing__price--lime">{{item.halfPriceText}}</text>
+            </view>
+            <view wx:else class="field-pricing">
+              <view class="field-pricing__cell">
+                <text class="field-pricing__label">半场</text>
+                <text class="field-pricing__price">{{item.halfPriceText}}</text>
+              </view>
+              <view class="field-pricing__cell">
+                <text class="field-pricing__label">全场</text>
+                <text class="field-pricing__price">{{item.fullPriceText}}</text>
+              </view>
+            </view>
+            <button
+              class="field-action {{item.status === 'join' ? 'is-join' : ''}}"
+              data-pitch="{{item.id}}"
+              data-time="{{selectedTime}}"
+              bind:tap="choosePitch"
+              hover-class="field-action--pressed"
+            >{{item.actionText}} <text class="field-action__arrow">›</text></button>
+          </block>
+          <block wx:else>
+            <view class="field-pricing field-pricing--single field-pricing--status">
+              <text class="field-pricing__label">本时段</text>
+              <text class="field-pricing__status">{{item.status === 'closed' ? '暂不开放' : '双方已就位'}}</text>
+            </view>
+            <view class="field-disabled">{{item.statusLabel}}</view>
+          </block>
+        </view>
+      </view>
+    </view>
+
+    <view wx:elif="{{!loading}}" class="empty">
+      <view class="empty__mark">光</view>
+      <view class="empty__title">这个日期暂无场次</view>
+      <view class="empty__desc">换个日期再看看</view>
+    </view>
+
+    <view wx:if="{{mapZones.length}}" class="court-map-card court-map-card--static">
+      <view class="court-map-card__head">
+        <view>
+          <text class="court-map-card__title">球场分布</text>
+          <text class="court-map-card__sub">A/B/C 分区 · 每片 50m × 30m</text>
+        </view>
+        <text class="court-map-card__badge">11 片七人制</text>
       </view>
       <view class="court-map">
         <view
@@ -54,69 +173,11 @@
               wx:for="{{zone.pitches}}"
               wx:key="id"
               wx:for-item="court"
-              class="court-map__court court-map__court--{{court.orientation}} {{court.selected ? 'is-selected' : ''}}"
-              hover-class="court-map__court--pressed"
-              hover-stay-time="80"
-              data-id="{{court.id}}"
-              bind:tap="choosePitch"
+              class="court-map__court court-map__court--{{court.orientation}}"
             ><text class="court-map__court-label">{{court.shortName}}</text></view>
           </view>
         </view>
       </view>
     </view>
-
-    <view wx:if="{{selectedPitch}}" class="pitch-hero-card">
-      <text class="pitch-hero-card__eyebrow">{{selectedDate}} · {{selectedPitch.feature}}</text>
-      <view class="pitch-hero-card__title">{{selectedPitch.name}}</view>
-      <view class="pitch-hero-card__desc">{{selectedPitch.surface}}，建议 {{selectedPitch.capacity}} 人</view>
-      <view class="pitch-hero-card__stats">
-        <view><text>场地尺寸</text><strong>{{selectedPitch.area}}</strong></view>
-        <view><text>基础价格</text><strong>{{selectedPitch.basePrice}}元/小时</strong></view>
-      </view>
-    </view>
-
-    <view class="row between" style="margin-top:38rpx">
-      <view>
-        <view class="section-title" style="font-size:30rpx">可预约时段</view>
-        <view class="section-subtitle">仅显示当前场地库存</view>
-      </view>
-      <text class="caption">{{slots.length}} 个时段</text>
-    </view>
-
-    <view wx:if="{{loading}}" class="empty">
-      <view class="empty__mark">场</view>
-      <view class="empty__title">正在查询空场</view>
-    </view>
-    <view wx:elif="{{slots.length}}" class="slot-grid">
-      <view
-        wx:for="{{slots}}"
-        wx:key="startTime"
-        class="slot {{item.selected ? 'is-selected' : ''}} {{item.unavailable ? 'is-unavailable' : ''}}"
-        hover-class="slot--pressed"
-        role="button"
-        aria-disabled="{{item.unavailable}}"
-        data-time="{{item.startTime}}"
-        bind:tap="toggleSlot"
-      >
-        <view>
-          <text class="slot__time">{{item.startTime}}</text>
-          <text class="slot__range">{{item.range}}</text>
-        </view>
-        <text class="slot__price">{{item.selected ? '已选中' : item.label}}</text>
-      </view>
-    </view>
-    <view wx:else class="empty">
-      <view class="empty__mark">光</view>
-      <view class="empty__title">这个日期暂无空场</view>
-      <view class="empty__desc">换个日期或球场再看看</view>
-    </view>
-  </view>
-
-  <view wx:if="{{selectedTimes.length}}" class="sticky-bar">
-    <view class="grow">
-      <text class="caption">{{selectedPitch.shortName}} · {{selectedSummary}}</text>
-      <view style="margin-top:5rpx;font-size:32rpx;font-weight:750">¥{{selectedTotal}}</view>
-    </view>
-    <button class="btn btn--primary" bind:tap="goConfirm">去确认 ›</button>
   </view>
 </view>

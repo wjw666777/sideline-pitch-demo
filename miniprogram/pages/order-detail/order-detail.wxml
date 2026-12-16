@@ -2,15 +2,16 @@
   <view class="container">
     <view class="ticket__eyebrow" style="color:#286c50;font-weight:650">{{order.statusText}}</view>
     <view class="section-title" style="margin-top:10rpx">{{order.pitchName}}</view>
-    <view class="section-subtitle">{{order.statusDesc}}</view>
+    <view class="section-subtitle">{{order.modeText}} · {{order.statusDesc}}</view>
 
     <view class="pitch-hero-card" style="padding:30rpx">
       <text class="pitch-hero-card__eyebrow">{{order.venueName}}</text>
       <view style="margin-top:12rpx;font-size:38rpx;font-weight:760">{{order.dateText}} · {{order.startTime}}—{{order.endTime}}</view>
+      <view style="margin-top:8rpx;color:rgba(255,255,255,0.65);font-size:22rpx">{{order.modeText}} · 固定 2 小时</view>
       <view class="row" style="align-items:flex-start;gap:28rpx;margin-top:32rpx">
         <view class="grow">
           <view class="pitch-hero-card__stats" style="display:block;margin-top:0">
-            <view style="margin-bottom:22rpx"><text>场地</text><strong>{{order.pitchName}}</strong></view>
+            <view style="margin-bottom:22rpx"><text>场地</text><strong>{{order.pitchName}} · {{order.modeText}}</strong></view>
             <view style="margin-bottom:22rpx"><text>预订人</text><strong>{{order.customer.name}} · {{order.teamText}}</strong></view>
             <view><text>订单号</text><strong>{{order.orderNo}}</strong></view>
           </view>
@@ -21,10 +22,23 @@
       </view>
     </view>
 
+    <view wx:if="{{order.teams.length}}" class="form-card">
+      <view class="form-card__title">球队信息</view>
+      <view wx:for="{{order.teams}}" wx:key="name" class="team-summary">
+        <view class="team-summary__dot" style="background:{{item.jerseyTone}};"></view>
+        <view class="grow">
+          <view class="team-summary__name">{{item.name}}</view>
+          <view class="team-summary__meta">{{item.level}} · {{item.jerseyColor}}球衣{{item.playerCount ? ' · ' + item.playerCount + ' 人' : ''}}</view>
+          <view wx:if="{{item.contactName || item.contactPhone}}" class="team-summary__meta">联系人：{{item.contactName || '未填写'}} {{item.contactPhone}}</view>
+        </view>
+      </view>
+    </view>
+
     <view class="form-card">
       <view class="form-card__title">订单信息</view>
       <view class="price-line"><text>预约日期</text><text>{{order.dateText}}</text></view>
       <view class="price-line"><text>预约时段</text><text>{{order.startTime}}—{{order.endTime}}</text></view>
+      <view class="price-line"><text>预订方式</text><text>{{order.modeText}}</text></view>
       <view class="price-line"><text>联系人</text><text>{{order.customer.name}} {{order.customer.phone}}</text></view>
       <view class="price-line"><text>支付方式</text><text>{{order.paymentMethod || '待支付'}}</text></view>
       <view class="price-line"><text>下单时间</text><text>{{order.createdText}}</text></view>
@@ -49,7 +63,8 @@
       <button wx:if="{{order.status === 'pending'}}" class="btn btn--primary grow" bind:tap="pay">立即支付</button>
       <button wx:if="{{order.status === 'paid'}}" class="btn btn--secondary grow" bind:tap="refund">申请退款</button>
       <button wx:if="{{order.status === 'paid' || order.status === 'refunding'}}" class="btn btn--primary grow" bind:tap="contact">联系场馆</button>
-      <button wx:if="{{order.status !== 'pending' && order.status !== 'paid' && order.status !== 'refunding'}}" class="btn btn--primary btn--block" bind:tap="backOrders">返回订单列表</button>
+      <button wx:if="{{order.status === 'completed' || order.status === 'cancelled' || order.status === 'refunded'}}" class="btn btn--secondary grow" bind:tap="backOrders">返回列表</button>
+      <button wx:if="{{order.status === 'completed' || order.status === 'cancelled' || order.status === 'refunded'}}" class="btn btn--primary grow" bind:tap="bookAgain">再约一场</button>
     </view>
   </view>
 </view>

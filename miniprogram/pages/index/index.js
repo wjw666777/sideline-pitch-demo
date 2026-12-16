@@ -6,10 +6,16 @@ Page({
   data: {
     loading: true,
     venue: null,
-    dates: [],
-    selectedDate: "",
-    selectedAvailability: 0,
-    facilities: ["夜间灯光", "免费停车", "更衣淋浴", "器材租赁"],
+    availableCount: 0,
+    today: "",
+    announcement: "",
+    phone: "",
+    facilities: [
+      { mark: "灯", label: "夜间灯光" },
+      { mark: "停", label: "免费停车" },
+      { mark: "浴", label: "更衣淋浴" },
+      { mark: "球", label: "器材租赁" },
+    ],
   },
 
   onLoad() {
@@ -18,6 +24,7 @@ Page({
 
   onShow() {
     util.setTabBar(this, 0);
+    if (this.loaded) this.loadData();
   },
 
   onPullDownRefresh() {
@@ -25,29 +32,22 @@ Page({
   },
 
   async loadData() {
-    this.setData({ loading: true });
+    if (!this.data.venue) this.setData({ loading: true });
     try {
-      const [venue, dateRows, settings] = await Promise.all([
+      const [venue, dates, settings] = await Promise.all([
         api.get("/public/venue"),
-        api.get("/public/dates", { days: 7 }),
+        api.get("/public/dates", { days: 1 }),
         api.get("/public/settings"),
       ]);
-      const dates = dateRows.map((item) => ({
-        ...item,
-        ...util.dateParts(item.date),
-      }));
-      const selectedDate =
-        this.data.selectedDate && dates.some((item) => item.date === this.data.selectedDate)
-          ? this.data.selectedDate
-          : dates[0] && dates[0].date;
+      const today = (dates[0] && dates[0].date) || util.dateKey(new Date());
+      this.loaded = true;
       this.setData({
         loading: false,
         venue,
-        dates,
-        selectedDate,
-        selectedAvailability:
-          (dates.find((item) => item.date === selectedDate) || {}).available || 0,
-        announcement: settings.announcement,
+        today,
+        availableCount: Number((dates[0] && dates[0].available) || 0),
+        announcement: settings.announcement || "",
+        phone: venue.phone || settings.servicePhone || "",
       });
     } catch (error) {
       this.setData({ loading: false });
@@ -55,24 +55,15 @@ Page({
     }
   },
 
-  chooseDate(event) {
-    const date = event.currentTarget.dataset.date;
-    const selected = this.data.dates.find((item) => item.date === date);
-    this.setData({
-      selectedDate: date,
-      selectedAvailability: selected ? selected.available : 0,
-    });
+  openBooking() {
+    const date = this.data.today || util.dateKey(new Date());
+    getApp().globalData.bookingSelection = { date, time: "", pitchId: "", times: [] };
+    getApp().globalData.bookingPreferredTime = "";
+    util.tab("pages/booking/booking");
   },
 
-  openBooking() {
-    const app = getApp();
-    app.globalData.bookingSelection = {
-      date: this.data.selectedDate,
-      pitchId: "",
-      times: [],
-    };
-    app.globalData.bookingType = "全部";
-    util.tab("pages/booking/booking");
+  openEvening() {
+    this.openBooking();
   },
 
   openMap() {
@@ -84,5 +75,9 @@ Page({
       address: venue.navigationAddress || config.venueNavigationAddress,
       scale: 17,
     });
+  },
+
+  callVenue() {
+    util.dialPhone(this.data.phone);
   },
 });

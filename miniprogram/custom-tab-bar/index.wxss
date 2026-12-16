@@ -12,18 +12,28 @@
   box-sizing: border-box;
 }
 
-.tabbar__item {
+button.tabbar__item {
   display: flex;
+  width: auto;
   flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4rpx;
+  margin: 0 !important;
+  border-radius: 0;
+  padding: 0;
   color: #8a918b;
+  background: transparent;
   font-size: 20rpx;
+  line-height: 1.1;
 }
 
-.tabbar__item.is-active {
+button.tabbar__item::after {
+  display: none;
+}
+
+button.tabbar__item.is-active {
   color: #10261d;
   font-weight: 700;
 }

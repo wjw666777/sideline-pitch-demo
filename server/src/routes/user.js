@@ -14,6 +14,7 @@ const {
   isPastDate,
   normalizeOrder,
 } = require("../lib");
+const { normalizeMode, normalizeTeams, normalizeBookingTime } = require("../booking");
 const { requireUser } = require("../auth");
 
 const router = express.Router();
@@ -31,7 +32,10 @@ async function normalizeBeverageSelections(connection, selections = []) {
   const merged = new Map();
   for (const line of selections) {
     const quantity = Math.floor(Number(line.quantity || 0));
-    if (!line.beverageId || !["bottle", "box"].includes(line.unit) || quantity <= 0) continue;
+    if (!line.beverageId || quantity <= 0) continue;
+    if (line.unit !== "box") {
+      throw new ApiError(400, "BEVERAGE_UNIT_INVALID", "饮品仅支持整箱购买");
+    }
     const key = `${line.beverageId}:${line.unit}`;
     merged.set(key, (merged.get(key) || 0) + quantity);
   }
@@ -53,18 +57,18 @@ async function normalizeBeverageSelections(connection, selections = []) {
     if (!beverage || !beverage.active || !beverage.pinned) {
       throw new ApiError(409, "BEVERAGE_UNAVAILABLE", "所选饮品已下架，请重新选择");
     }
-    const bottleCount = quantity * (unit === "box" ? Number(beverage.units_per_box) : 1);
+    const bottleCount = quantity * Number(beverage.units_per_box);
     const totalRequested = (requestedByBeverage.get(beverageId) || 0) + bottleCount;
     if (totalRequested > Number(beverage.stock)) {
       throw new ApiError(409, "BEVERAGE_STOCK_INSUFFICIENT", `${beverage.name}库存不足`);
     }
     requestedByBeverage.set(beverageId, totalRequested);
-    const unitPrice = Number(unit === "box" ? beverage.box_price : beverage.bottle_price);
+    const unitPrice = Number(beverage.box_price);
     lines.push({
       beverageId,
       beverageName: beverage.name,
       unit,
-      unitLabel: unit === "box" ? `箱（${beverage.units_per_box}瓶）` : "瓶",
+      unitLabel: `箱（${beverage.units_per_box}瓶）`,
       quantity,
       unitPrice,
       bottleCount,
@@ -121,14 +125,11 @@ async function attachOrderBeverages(db, rows) {
 
 async function releaseOrderSlots(connection, orderId) {
   await connection.query(
-    `UPDATE slot_inventory s
-     JOIN order_slots os ON os.slot_id = s.id
-     SET s.status = 'available', s.order_id = NULL, s.version = s.version + 1
-     WHERE os.order_id = ? AND s.order_id = ? AND s.status IN ('held','booked')`,
-    [orderId, orderId]
+    "DELETE FROM order_slots WHERE order_id = ?",
+    [orderId]
   );
   await connection.query(
-    "DELETE FROM order_slots WHERE order_id = ?",
+    "UPDATE slot_inventory SET order_id = NULL WHERE order_id = ? AND status <> 'closed'",
     [orderId]
   );
 }
@@ -220,31 +221,18 @@ router.post(
     await expirePendingOrders();
     const date = String(req.body.date || "");
     const pitchId = requireString(req.body.pitchId, "场地", 20);
-    const times = normalizeTimeList(req.body.times);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isPastDate(date)) {
       throw new ApiError(400, "INVALID_DATE", "请选择有效预约日期");
     }
+    const session = normalizeBookingTime(req.body.time || req.body.times, date);
+    const mode = normalizeMode(req.body.mode);
     const customerName = requireString(req.body.customerName, "联系人", 30);
     const customerPhone = requirePhone(req.body.customerPhone);
-    const teamName = optionalString(req.body.teamName, 40);
-    const note = optionalString(req.body.note, 300);
+    const note = optionalString(req.body.note, 80);
+    const teams = normalizeTeams(req.body, mode);
 
     await ensureInventory(16);
     const pool = await getPool();
-    const rules = await getRules(pool);
-    const maxDuration = Math.max(Math.min(Number(rules.maxDuration || 3), 6), 1);
-    const minDuration = Math.max(Math.min(Number(rules.minDuration || 1), maxDuration), 1);
-    if (!rules.allowMultipleHours && times.length > 1) {
-      throw new ApiError(400, "MULTI_HOUR_DISABLED", "当前场馆暂不支持连续预约多个时段");
-    }
-    if (times.length < minDuration || times.length > maxDuration) {
-      throw new ApiError(
-        400,
-        "DURATION_INVALID",
-        `单次预约时长需为 ${minDuration} 至 ${maxDuration} 小时`
-      );
-    }
-
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
@@ -254,21 +242,44 @@ router.post(
       );
       if (!pitchRows.length) throw new ApiError(404, "PITCH_UNAVAILABLE", "场地不存在或暂停营业");
       const [venueRows] = await connection.query("SELECT name FROM venues WHERE id = 1");
-      const placeholders = times.map(() => "?").join(",");
-      const [slots] = await connection.query(
+      const [slotRows] = await connection.query(
         `SELECT * FROM slot_inventory
-         WHERE booking_date = ? AND pitch_id = ? AND start_time IN (${placeholders})
-         ORDER BY start_time FOR UPDATE`,
-        [date, pitchId, ...times]
+         WHERE booking_date = ? AND pitch_id = ? AND start_time = ?
+         LIMIT 1 FOR UPDATE`,
+        [date, pitchId, session.start]
       );
-      if (slots.length !== times.length) {
-        throw new ApiError(409, "SLOT_NOT_FOUND", "部分时段不存在，请刷新后重试");
+      const slot = slotRows[0];
+      if (!slot) {
+        throw new ApiError(409, "SLOT_NOT_FOUND", "该场次不存在，请刷新后重试");
       }
-      const unavailable = slots.find((slot) => slot.status !== "available");
-      if (unavailable) {
-        throw new ApiError(409, "SLOT_UNAVAILABLE", `${unavailable.start_time} 已被预订或关闭`);
+      if (slot.status === "closed") {
+        throw new ApiError(409, "SLOT_UNAVAILABLE", "该场次已关闭，请重新选择");
       }
-      const courtAmount = slots.reduce((sum, slot) => sum + Number(slot.price), 0);
+      const [activeOrders] = await connection.query(
+        `SELECT o.id, o.mode
+         FROM order_slots os
+         JOIN orders o ON o.id = os.order_id
+         WHERE os.slot_id = ?
+           AND o.status IN ('pending','paid','refunding','completed')
+         FOR UPDATE`,
+        [slot.id]
+      );
+      const occupiedUnits = activeOrders.reduce(
+        (sum, order) => sum + (order.mode === "full" ? 2 : 1),
+        0
+      );
+      const requestedUnits = mode === "full" ? 2 : 1;
+      if (occupiedUnits + requestedUnits > 2) {
+        throw new ApiError(
+          409,
+          occupiedUnits === 1 ? "SLOT_ONLY_HALF" : "SLOT_UNAVAILABLE",
+          occupiedUnits === 1 ? "该场次只剩半场，请切换后重试" : "该场次已订满，请重新选择"
+        );
+      }
+      const courtAmount =
+        mode === "half"
+          ? Number(slot.half_price || session.halfPrice)
+          : Number(slot.full_price || session.fullPrice);
       const beverageCart = await normalizeBeverageSelections(
         connection,
         req.body.beverages || []
@@ -276,15 +287,14 @@ router.post(
       const amount = courtAmount + beverageCart.amount;
       const id = uuid();
       const number = orderNo();
-      const startTime = times[0];
-      const endTime = endTimeFor(startTime, times.length);
       await connection.query(
         `INSERT INTO orders
           (id, order_no, user_id, venue_name, pitch_id, pitch_name, booking_date,
-           start_time, end_time, duration_hours, court_amount, beverage_amount, amount,
+           start_time, end_time, duration_hours, mode, teams_json,
+           court_amount, beverage_amount, amount,
            status, customer_name,
            customer_phone, team_name, note, source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, 'miniprogram')`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 2, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, 'miniprogram')`,
         [
           id,
           number,
@@ -293,29 +303,29 @@ router.post(
           pitchId,
           pitchRows[0].name,
           date,
-          startTime,
-          endTime,
-          times.length,
+          session.start,
+          session.end,
+          mode,
+          JSON.stringify(teams),
           courtAmount,
           beverageCart.amount,
           amount,
           customerName,
           customerPhone,
-          teamName || null,
+          teams.map((team) => team.name).join(" & "),
           note || null,
         ]
       );
-      for (const slot of slots) {
-        await connection.query(
-          "INSERT INTO order_slots (order_id, slot_id, start_time, price) VALUES (?, ?, ?, ?)",
-          [id, slot.id, slot.start_time, slot.price]
-        );
-        await connection.query(
-          `UPDATE slot_inventory SET status = 'held', order_id = ?, version = version + 1
-           WHERE id = ? AND status = 'available'`,
-          [id, slot.id]
-        );
-      }
+      await connection.query(
+        "INSERT INTO order_slots (order_id, slot_id, start_time, price) VALUES (?, ?, ?, ?)",
+        [id, slot.id, session.start, courtAmount]
+      );
+      await connection.query(
+        `UPDATE slot_inventory
+         SET order_id = COALESCE(order_id, ?), version = version + 1
+         WHERE id = ?`,
+        [id, slot.id]
+      );
       for (const line of beverageCart.lines) {
         await connection.query(
           `INSERT INTO order_beverages
@@ -405,12 +415,6 @@ router.post(
       await connection.query(
         `UPDATE orders SET status = 'paid', paid_at = NOW(), payment_method = '微信支付（测试）'
          WHERE id = ?`,
-        [order.id]
-      );
-      await connection.query(
-        `UPDATE slot_inventory s JOIN order_slots os ON os.slot_id = s.id
-         SET s.status = 'booked', s.version = s.version + 1
-         WHERE os.order_id = ? AND s.status = 'held'`,
         [order.id]
       );
       const updated = await loadOrder(order.id, req.user.id, connection);

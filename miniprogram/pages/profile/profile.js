@@ -35,14 +35,6 @@ Page({
   },
 
   contact() {
-    wx.showModal({
-      title: "联系边线足球公园",
-      content: "0898-6680 1888\n海南省海口市琼山区滨江路滨江足球馆",
-      showCancel: false,
-    });
-  },
-
-  openAdmin() {
-    util.go("pages/admin-login/admin-login");
+    util.dialPhone("0898-6680 1888");
   },
 });

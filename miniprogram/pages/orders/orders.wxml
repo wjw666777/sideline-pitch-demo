@@ -31,7 +31,8 @@
             </view>
             <view class="order-card__info">
               <text class="order-card__info-title">{{item.pitchName}}</text>
-              <text class="order-card__info-sub">{{item.weekday}} · {{item.startTime}}—{{item.endTime}} · {{item.durationHours}} 小时</text>
+              <text class="order-card__info-sub">{{item.weekday}} · {{item.startTime}}—{{item.endTime}} · {{item.modeText}}</text>
+              <text class="order-card__info-sub">{{item.teamText}}</text>
             </view>
             <text class="order-card__amount">{{item.amountText}}</text>
           </view>
@@ -61,12 +62,18 @@
             data-id="{{item.id}}"
             catch:tap="viewOrder"
           >查看凭证</button>
+          <button
+            wx:if="{{item.status === 'completed' || item.status === 'cancelled' || item.status === 'refunded'}}"
+            class="btn btn--primary btn--small"
+            data-id="{{item.id}}"
+            catch:tap="bookAgain"
+          >再约一场</button>
         </view>
       </view>
     </view>
 
     <view wx:else class="empty">
-      <view class="empty__mark">⚽</view>
+      <view class="empty__mark">场</view>
       <view class="empty__title">这里还没有订单</view>
       <view class="empty__desc">选个时间，下一场球从这里开始</view>
       <button class="btn btn--primary" bind:tap="goBooking">去订场</button>

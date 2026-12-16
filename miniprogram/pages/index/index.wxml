@@ -1,85 +1,117 @@
-<view class="page">
+<view class="page home-page">
   <view wx:if="{{loading}}" class="empty">
     <view class="empty__mark">边</view>
     <view class="empty__title">正在加载场馆</view>
   </view>
 
   <block wx:elif="{{venue}}">
-    <view class="hero">
-      <image class="hero__image" src="/assets/images/pitch-hero.jpg" mode="aspectFill" />
-      <view class="hero__body">
-        <view class="hero__pill">今日开放 · 11 片灯光场地 · {{venue.openTime}}—{{venue.closeTime}}</view>
-        <view class="hero__title">{{venue.name}}\n今晚，踢一场。</view>
-        <view class="hero__meta">
-          <view class="hero__location" bind:tap="openMap">
-            <text class="hero__pin">◎</text>
-            <text>{{venue.address}}</text>
-            <text class="hero__location-cta">导航</text>
-            <text class="hero__location-arrow">›</text>
+    <view class="home-hero">
+      <image class="home-hero__image" src="/assets/images/pitch-hero.jpg" mode="aspectFill" />
+      <view class="home-hero__shade"></view>
+      <view class="home-hero__body">
+        <view class="home-hero__pill">
+          <view class="home-hero__dot"></view>
+          <text>今日开放 · {{venue.openTime}}—{{venue.closeTime}}</text>
+        </view>
+        <view class="home-hero__title">
+          <text>{{venue.name}}</text>
+          <text>今晚，踢一场。</text>
+        </view>
+        <view class="home-hero__meta">
+          <view class="home-hero__location" bind:tap="openMap" hover-class="home-tap">
+            <text class="home-hero__pin">⌖</text>
+            <text class="home-hero__address">{{venue.address}}</text>
+            <text class="home-hero__nav">导航</text>
           </view>
-          <text class="hero__rating">★ {{venue.rating}}</text>
+          <text class="home-hero__rating">★ {{venue.rating}}</text>
         </view>
       </view>
     </view>
 
-    <view class="quick-ticket">
-      <view class="row between">
-        <text style="font-size:30rpx;font-weight:700">选择开球日</text>
-        <text class="caption">未来 7 天</text>
-      </view>
-      <scroll-view class="date-strip" scroll-x enhanced show-scrollbar="{{false}}">
-        <view class="date-row">
-          <view
-            wx:for="{{dates}}"
-            wx:key="date"
-            class="date-chip {{selectedDate === item.date ? 'is-active' : ''}}"
-            data-date="{{item.date}}"
-            bind:tap="chooseDate"
-          >
-            <text class="date-chip__relative">{{item.relative}}</text>
-            <text class="date-chip__day">{{item.day}}</text>
-            <text class="date-chip__available">{{item.available}}场可订</text>
+    <view class="home-quick">
+      <view class="home-quick__top">
+        <view>
+          <view class="home-quick__eyebrow">
+            <text class="home-quick__calendar">日</text>
+            <text>今日可订</text>
+          </view>
+          <view class="home-quick__count">
+            <text class="home-quick__number">{{availableCount}}</text>
+            <text class="home-quick__unit">场可选</text>
           </view>
         </view>
-      </scroll-view>
-      <view class="quick-ticket__footer">
-        <view class="grow">
-          <text class="caption">{{selectedDate}} · 还有 {{selectedAvailability}} 个时段</text>
-          <view style="margin-top:8rpx;font-size:28rpx;font-weight:700">当前可在线预约</view>
+        <view class="home-quick__live">
+          <view class="home-quick__live-dot"></view>
+          <text>实时场次</text>
         </view>
-        <button class="btn btn--primary" bind:tap="openBooking">查看空场 ›</button>
+      </view>
+
+      <button class="home-action" bind:tap="openBooking" hover-class="home-action--pressed">
+        <view class="home-action__copy">
+          <text class="home-action__title">点击此处开始选择场次</text>
+          <text class="home-action__sub">11 片七人制 · 半场 ¥300 起</text>
+        </view>
+        <view class="home-action__arrow"><text>›</text></view>
+      </button>
+
+      <view wx:if="{{phone}}" class="home-phone" bind:tap="callVenue" hover-class="home-tap">
+        <view class="home-phone__icon"><text>电</text></view>
+        <view class="home-phone__copy">
+          <text>球场电话</text>
+          <text class="home-phone__number">{{phone}}</text>
+        </view>
+        <text class="home-phone__cta">拨打 ›</text>
       </view>
     </view>
 
-    <view class="container">
-      <view class="section">
-        <view class="section-head">
-          <view>
-            <view class="section-title">到店就能开球</view>
-            <view class="section-subtitle">停车、更衣、灯光一应俱全</view>
-          </view>
+    <view class="home-content">
+      <view class="home-section">
+        <view class="home-heading">
+          <text class="home-heading__title">到店就能开球</text>
+          <text class="home-heading__sub">停车、更衣、灯光一应俱全</text>
         </view>
-        <view class="facilities">
-          <view wx:for="{{facilities}}" wx:key="*this" class="facility">
-            <view class="facility__dot"></view>
-            <text>{{item}}</text>
+        <view class="home-facilities">
+          <view wx:for="{{facilities}}" wx:key="label" class="home-facility">
+            <view class="home-facility__icon">{{item.mark}}</view>
+            <text>{{item.label}}</text>
           </view>
         </view>
       </view>
 
-      <view class="notice-banner">
-        <view class="notice-banner__mark">i</view>
-        <text class="grow">{{announcement}}</text>
-      </view>
-
-      <view class="section">
-        <view class="card card--shadow" style="padding:30rpx">
-          <view class="row between">
-            <view>
-              <view class="section-title" style="font-size:32rpx">今晚有球吗？</view>
-              <view class="section-subtitle">{{venue.address}}</view>
+      <view class="home-section">
+        <view class="home-night">
+          <image class="home-night__image" src="/assets/images/stadium.jpg" mode="aspectFill" />
+          <view class="home-night__shade"></view>
+          <view class="home-night__body">
+            <view class="home-night__badge">夜场预订</view>
+            <view class="home-night__title">
+              <text>下班别急着回家，</text>
+              <text>你的队友已经在群里集合。</text>
             </view>
-            <button class="btn btn--dark btn--small" bind:tap="openBooking">立即订场</button>
+            <view class="home-night__meta">
+              <text>夜场 18:00 后 · 灯光全开</text>
+              <button class="home-night__button" bind:tap="openEvening" hover-class="home-night__button--pressed">
+                约夜场 ›
+              </button>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="home-section">
+        <view class="home-heading home-heading--review">
+          <view>
+            <text class="home-heading__title">球友怎么说</text>
+            <text class="home-heading__sub">{{venue.reviewCount}} 条真实场地评价</text>
+          </view>
+          <view class="home-review-score">★ {{venue.rating}}</view>
+        </view>
+        <view class="home-review">
+          <view class="home-review__quote">“草皮回弹很好，灯光够亮，换衣间也干净。停车直接进场，周三下班过来刚刚好。”</view>
+          <view class="home-review__footer">
+            <view class="home-review__avatar">陈</view>
+            <text class="home-review__name">陈子昂 · 滨江星期六</text>
+            <text class="home-review__stars">★★★★★</text>
           </view>
         </view>
       </view>

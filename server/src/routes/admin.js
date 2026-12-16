@@ -66,14 +66,11 @@ router.get(
 
 async function releaseOrderSlots(connection, orderId) {
   await connection.query(
-    `UPDATE slot_inventory s
-     JOIN order_slots os ON os.slot_id = s.id
-     SET s.status = 'available', s.order_id = NULL, s.version = s.version + 1
-     WHERE os.order_id = ? AND s.order_id = ? AND s.status IN ('held','booked')`,
-    [orderId, orderId]
+    "DELETE FROM order_slots WHERE order_id = ?",
+    [orderId]
   );
   await connection.query(
-    "DELETE FROM order_slots WHERE order_id = ?",
+    "UPDATE slot_inventory SET order_id = NULL WHERE order_id = ? AND status <> 'closed'",
     [orderId]
   );
 }
@@ -151,8 +148,17 @@ router.get(
     const [occupancy] = await pool.query(
       `SELECT
         COUNT(*) AS total,
-        SUM(CASE WHEN status IN ('booked','held') THEN 1 ELSE 0 END) AS used
-       FROM slot_inventory WHERE booking_date = ?`,
+        COALESCE(SUM(occupied.units), 0) AS used
+       FROM slot_inventory s
+       LEFT JOIN (
+         SELECT os.slot_id,
+           SUM(CASE WHEN o.mode = 'full' THEN 2 ELSE 1 END) AS units
+         FROM order_slots os
+         JOIN orders o ON o.id = os.order_id
+         WHERE o.status IN ('pending','paid','refunding','completed')
+         GROUP BY os.slot_id
+       ) occupied ON occupied.slot_id = s.id
+       WHERE s.booking_date = ?`,
       [today]
     );
     const [trendRows] = await pool.query(
@@ -175,9 +181,17 @@ router.get(
     const [heatRows] = await pool.query(
       `SELECT p.id, p.short_name,
         COUNT(s.id) AS total,
-        SUM(CASE WHEN s.status IN ('booked','held') THEN 1 ELSE 0 END) AS used
+        COALESCE(SUM(occupied.units), 0) AS used
        FROM pitches p
        LEFT JOIN slot_inventory s ON s.pitch_id = p.id AND s.booking_date = ?
+       LEFT JOIN (
+         SELECT os.slot_id,
+           SUM(CASE WHEN o.mode = 'full' THEN 2 ELSE 1 END) AS units
+         FROM order_slots os
+         JOIN orders o ON o.id = os.order_id
+         WHERE o.status IN ('pending','paid','refunding','completed')
+         GROUP BY os.slot_id
+       ) occupied ON occupied.slot_id = s.id
        GROUP BY p.id ORDER BY p.sort_order`,
       [today]
     );
@@ -186,13 +200,17 @@ router.get(
       revenue: Number(orderStats[0].revenue || 0),
       refunding: Number(orderStats[0].refunding || 0),
       occupancy: occupancy[0].total
-        ? Math.round((Number(occupancy[0].used || 0) / Number(occupancy[0].total)) * 100)
+        ? Math.round(
+            (Number(occupancy[0].used || 0) / (Number(occupancy[0].total) * 2)) * 100
+          )
         : 0,
       trend,
       heat: heatRows.map((row) => ({
         pitchId: row.id,
         shortName: row.short_name,
-        occupancy: row.total ? Math.round((Number(row.used || 0) / Number(row.total)) * 100) : 0,
+        occupancy: row.total
+          ? Math.round((Number(row.used || 0) / (Number(row.total) * 2)) * 100)
+          : 0,
       })),
     });
   })
@@ -265,12 +283,6 @@ router.post(
       await connection.query(
         `UPDATE orders SET status = 'paid', paid_at = NOW(), payment_method = '后台确认'
          WHERE id = ?`,
-        [order.id]
-      );
-      await connection.query(
-        `UPDATE slot_inventory s JOIN order_slots os ON os.slot_id = s.id
-         SET s.status = 'booked', s.version = s.version + 1
-         WHERE os.order_id = ? AND s.status = 'held'`,
         [order.id]
       );
       const updated = await adminOrder(order.id, connection);
@@ -398,6 +410,20 @@ router.get(
       "SELECT * FROM slot_inventory WHERE booking_date = ? ORDER BY pitch_id, start_time",
       [date]
     );
+    const [occupiedRows] = await pool.query(
+      `SELECT os.slot_id,
+        SUM(CASE WHEN o.mode = 'full' THEN 2 ELSE 1 END) AS units
+       FROM order_slots os
+       JOIN orders o ON o.id = os.order_id
+       JOIN slot_inventory s ON s.id = os.slot_id
+       WHERE s.booking_date = ?
+         AND o.status IN ('pending','paid','refunding','completed')
+       GROUP BY os.slot_id`,
+      [date]
+    );
+    const occupancy = new Map(
+      occupiedRows.map((row) => [Number(row.slot_id), Number(row.units || 0)])
+    );
     ok(res, {
       date,
       pitches: pitches.map((pitch) => ({
@@ -407,15 +433,28 @@ router.get(
         type: pitch.type,
         status: pitch.status,
       })),
-      slots: slots.map((slot) => ({
-        id: Number(slot.id),
-        pitchId: slot.pitch_id,
-        startTime: slot.start_time,
-        price: Number(slot.price),
-        status: slot.status,
-        orderId: slot.order_id,
-        note: slot.note || "",
-      })),
+      slots: slots.map((slot) => {
+        const units = occupancy.get(Number(slot.id)) || 0;
+        const status =
+          slot.status === "closed"
+            ? "closed"
+            : units >= 2
+              ? "booked"
+              : units === 1
+                ? "held"
+                : "available";
+        return {
+          id: Number(slot.id),
+          pitchId: slot.pitch_id,
+          startTime: slot.start_time,
+          price: Number(slot.full_price || slot.price),
+          halfPrice: Number(slot.half_price || 0),
+          fullPrice: Number(slot.full_price || slot.price),
+          status,
+          orderId: slot.order_id,
+          note: slot.note || "",
+        };
+      }),
     });
   })
 );
@@ -437,7 +476,15 @@ router.post(
       );
       if (!rows.length) throw new ApiError(404, "SLOT_NOT_FOUND", "排期不存在");
       const slot = rows[0];
-      if (["booked", "held"].includes(slot.status)) {
+      const [occupiedRows] = await connection.query(
+        `SELECT COALESCE(SUM(CASE WHEN o.mode = 'full' THEN 2 ELSE 1 END), 0) AS units
+         FROM order_slots os
+         JOIN orders o ON o.id = os.order_id
+         WHERE os.slot_id = ?
+           AND o.status IN ('pending','paid','refunding','completed')`,
+        [slot.id]
+      );
+      if (Number(occupiedRows[0]?.units || 0) > 0) {
         throw new ApiError(409, "SLOT_IN_USE", "已预订或待支付时段不能直接关闭");
       }
       const nextStatus = slot.status === "closed" ? "available" : "closed";
@@ -531,13 +578,14 @@ function beveragePayload(body, current = {}) {
   const boxPrice = Number(body.boxPrice ?? current.box_price ?? 0);
   const unitsPerBox = Math.floor(Number(body.unitsPerBox ?? current.units_per_box ?? 1));
   const stock = Math.floor(Number(body.stock ?? current.stock ?? 0));
+  const image = String(body.image ?? current.image ?? "").trim();
   if (!name || !category) {
     throw new ApiError(400, "VALIDATION_ERROR", "饮品名称和分类不能为空");
   }
   if (bottlePrice < 0 || boxPrice < 0 || unitsPerBox < 1 || stock < 0) {
     throw new ApiError(400, "VALIDATION_ERROR", "饮品价格、箱规或库存不合法");
   }
-  return { name, category, mark, bottlePrice, boxPrice, unitsPerBox, stock };
+  return { name, category, mark, bottlePrice, boxPrice, unitsPerBox, stock, image };
 }
 
 router.get(
@@ -556,6 +604,7 @@ router.get(
         boxPrice: Number(row.box_price),
         unitsPerBox: Number(row.units_per_box),
         stock: Number(row.stock),
+        image: row.image || "",
         active: Boolean(row.active),
         pinned: Boolean(row.pinned),
       }))
@@ -575,8 +624,8 @@ router.post(
     await pool.query(
       `INSERT INTO beverages
         (id, name, category, mark, bottle_price, box_price, units_per_box, stock,
-         active, pinned, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)`,
+         image, active, pinned, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)`,
       [
         id,
         payload.name,
@@ -586,6 +635,7 @@ router.post(
         payload.boxPrice,
         payload.unitsPerBox,
         payload.stock,
+        payload.image || null,
         Number(sortRows[0].max_order || 0) + 1,
       ]
     );
@@ -606,7 +656,7 @@ router.patch(
     await pool.query(
       `UPDATE beverages
        SET name = ?, category = ?, mark = ?, bottle_price = ?, box_price = ?,
-         units_per_box = ?, stock = ?
+         units_per_box = ?, stock = ?, image = ?
        WHERE id = ?`,
       [
         payload.name,
@@ -616,6 +666,7 @@ router.patch(
         payload.boxPrice,
         payload.unitsPerBox,
         payload.stock,
+        payload.image || null,
         req.params.id,
       ]
     );

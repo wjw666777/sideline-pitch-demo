@@ -80,4 +80,18 @@ Page({
       util.toast(error.message || "申请失败", "error");
     }
   },
+
+  bookAgain(event) {
+    const id = event.currentTarget.dataset.id;
+    const order = this.data.orders.find((item) => item.id === id);
+    if (!order) return;
+    getApp().globalData.bookingSelection = {
+      date: order.date,
+      time: order.startTime,
+      pitchId: order.pitchId,
+      times: [],
+    };
+    getApp().globalData.bookingPreferredTime = order.startTime;
+    util.tab("pages/booking/booking");
+  },
 });

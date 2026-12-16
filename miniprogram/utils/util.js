@@ -19,6 +19,15 @@ const STATUS_DESC = {
   cancelled: "订单已取消，未产生费用",
 };
 
+const JERSEY_TONES = {
+  白色: "#f8f7f0",
+  黑色: "#1b2520",
+  绿色: "#2f7d56",
+  红色: "#d94b43",
+  蓝色: "#3f6fba",
+  黄色: "#e9c447",
+};
+
 function pad(value) {
   return String(value).padStart(2, "0");
 }
@@ -78,6 +87,14 @@ function statusLabel(status) {
   return STATUS_TEXT[status] || status;
 }
 
+function modeLabel(mode) {
+  return mode === "full" ? "全场" : "半场";
+}
+
+function jerseyTone(color) {
+  return JERSEY_TONES[color] || "#d7d5cc";
+}
+
 function slotView(slot) {
   const hour = Number(slot.startTime.slice(0, 2));
   const unavailable = ["booked", "held", "closed"].includes(slot.status);
@@ -95,8 +112,18 @@ function slotView(slot) {
 
 function orderView(order) {
   const parts = dateParts(order.date);
+  const teams = (order.teams || []).map((team) => ({
+    ...team,
+    jerseyTone: jerseyTone(team.jerseyColor),
+  }));
+  const teamText = teams.map((team) => team.name).filter(Boolean).join(" & ");
+  const mode = order.mode === "full" ? "full" : "half";
+  const modeText = modeLabel(mode);
   return {
     ...order,
+    mode,
+    modeText,
+    teams,
     statusText: statusLabel(order.status),
     statusDesc: STATUS_DESC[order.status] || "",
     dateShort: shortDate(order.date),
@@ -112,7 +139,10 @@ function orderView(order) {
       amountText: money(line.amount),
     })),
     createdText: formatDateTime(order.createdAt),
-    teamText: (order.customer && order.customer.team) || "个人预约",
+    teamText:
+      teamText ||
+      (order.customer && order.customer.team) ||
+      "个人预约",
     noteText: order.note || "无",
   };
 }
@@ -171,6 +201,15 @@ function loading(title = "正在处理") {
 
 function hideLoading() {
   wx.hideLoading();
+}
+
+function dialPhone(phone) {
+  const phoneNumber = String(phone || "").replace(/[^\d+]/g, "");
+  if (!phoneNumber) {
+    toast("暂未配置球场电话", "error");
+    return;
+  }
+  wx.makePhoneCall({ phoneNumber });
 }
 
 function buildUrl(path, params = {}) {
@@ -244,6 +283,8 @@ module.exports = {
   money,
   dateParts,
   statusLabel,
+  modeLabel,
+  jerseyTone,
   slotView,
   orderView,
   qrCells,
@@ -251,6 +292,7 @@ module.exports = {
   confirm,
   loading,
   hideLoading,
+  dialPhone,
   go,
   redirect,
   tab,

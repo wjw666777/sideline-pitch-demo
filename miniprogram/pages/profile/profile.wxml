@@ -50,13 +50,5 @@
       </view>
       <text class="menu__arrow">›</text>
     </button>
-    <button class="menu__item" bind:tap="openAdmin">
-      <view class="menu__icon">管</view>
-      <view class="menu__content">
-        <view class="menu__text">运营管理入口</view>
-        <view class="menu__extra">管理员</view>
-      </view>
-      <text class="menu__arrow">›</text>
-    </button>
   </view>
 </view>

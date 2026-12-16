@@ -4,8 +4,8 @@
 
 ## 当前能力
 
-- 原生微信小程序：首页、11 块球场分布预览、选场选时、饮品加购、模拟支付、订单列表、入场二维码、个人资料。
-- 小程序后台：经营看板、订单处理、排期、场地、饮品、场馆、用户和预约规则。
+- 原生微信小程序：首页今日空场入口、固定两小时场次、11 块球场对垒卡片、半场/全场、球队资料、约球加入、整箱饮品、模拟支付、订单列表、入场二维码和个人资料。
+- 独立 Web 运营后台：经营看板、订单处理、排期、场地、饮品、场馆、用户和预约规则；部署在单独 Render 地址，不进入小程序包。
 - 独立容器后端：Node.js + Express，可由微信云托管部署。
 - MySQL：场馆、11 块场地、时段库存、饮品、饮品库存、订单、订单饮品、退款、用户和配置数据。
 - 并发控制：下单事务使用 `SELECT ... FOR UPDATE` 和唯一约束，防止同一时段重复售出。
@@ -78,11 +78,11 @@ NODE_PATH=/private/tmp/sideline-wx-auto/node_modules node tests/miniprogram-page
 ```text
 .
 ├── miniprogram/
-│   ├── pages/                # 用户端与后台页面
-│   ├── components/           # 后台导航组件
+│   ├── pages/                # 仅用户端小程序页面
 │   ├── custom-tab-bar/       # 自定义底部导航
 │   ├── config/index.js       # 云环境与服务配置
 │   └── utils/api.js          # callContainer / HTTP API 客户端
+├── admin-web/                # 独立部署到 Render 的运营后台静态站点
 ├── server/
 │   ├── src/routes/public.js  # 场馆与排期接口
 │   ├── src/routes/user.js    # 微信身份与订单接口

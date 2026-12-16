@@ -99,7 +99,41 @@ function isPastDate(date) {
   return selected < new Date();
 }
 
+function normalizeTeams(row) {
+  let parsed = row.teams_json;
+  if (typeof parsed === "string") {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch (error) {
+      parsed = null;
+    }
+  }
+  if (Array.isArray(parsed) && parsed.length) {
+    return parsed.map((team) => ({
+      name: String(team.name || ""),
+      level: String(team.level || "中等"),
+      jerseyColor: String(team.jerseyColor || "白色"),
+      playerCount: Number(team.playerCount || 0),
+      contactName: String(team.contactName || ""),
+      contactPhone: String(team.contactPhone || ""),
+    }));
+  }
+  const legacyName = String(row.team_name || "").trim();
+  if (!legacyName) return [];
+  return [
+    {
+      name: legacyName,
+      level: "中等",
+      jerseyColor: "白色",
+      playerCount: 0,
+      contactName: String(row.customer_name || ""),
+      contactPhone: String(row.customer_phone || ""),
+    },
+  ];
+}
+
 function normalizeOrder(row) {
+  const teams = normalizeTeams(row);
   return {
     id: row.id,
     orderNo: row.order_no,
@@ -111,6 +145,8 @@ function normalizeOrder(row) {
     startTime: row.start_time,
     endTime: row.end_time,
     durationHours: Number(row.duration_hours),
+    mode: row.mode === "full" ? "full" : "half",
+    teams,
     courtAmount: Number(row.court_amount ?? row.amount ?? 0),
     beverageAmount: Number(row.beverage_amount || 0),
     beverages: row._beverages || [],
@@ -119,7 +155,9 @@ function normalizeOrder(row) {
     customer: {
       name: row.customer_name,
       phone: row.customer_phone,
-      team: row.team_name || "",
+      team: teams.map((team) => team.name).join(" & ") || row.team_name || "",
+      teamLevel: teams[0]?.level || "",
+      jerseyColor: teams[0]?.jerseyColor || "",
     },
     note: row.note || "",
     source: row.source,
@@ -147,5 +185,6 @@ module.exports = {
   requirePhone,
   normalizeTimeList,
   isPastDate,
+  normalizeTeams,
   normalizeOrder,
 };

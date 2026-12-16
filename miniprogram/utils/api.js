@@ -1,7 +1,5 @@
 const config = require("../config/index");
 
-const ADMIN_TOKEN_KEY = "sideline_admin_token";
-
 function shouldUseCloud() {
   return config.apiMode === "cloud" && Boolean(config.cloudEnvId);
 }
@@ -24,11 +22,6 @@ function request(path, options = {}) {
     "Content-Type": "application/json",
     ...(options.header || {}),
   };
-
-  if (options.admin) {
-    const token = wx.getStorageSync(ADMIN_TOKEN_KEY);
-    if (token) header.Authorization = `Bearer ${token}`;
-  }
 
   return new Promise((resolve, reject) => {
     if (shouldUseCloud()) {
@@ -85,27 +78,9 @@ function patch(path, data, options = {}) {
   return request(path, { ...options, data, method: "PATCH" });
 }
 
-function saveAdminSession(session) {
-  wx.setStorageSync(ADMIN_TOKEN_KEY, session.token);
-  wx.setStorageSync("sideline_admin_profile", session.admin);
-}
-
-function adminProfile() {
-  return wx.getStorageSync("sideline_admin_profile") || null;
-}
-
-function clearAdminSession() {
-  wx.removeStorageSync(ADMIN_TOKEN_KEY);
-  wx.removeStorageSync("sideline_admin_profile");
-}
-
 module.exports = {
-  ADMIN_TOKEN_KEY,
   request,
   get,
   post,
   patch,
-  saveAdminSession,
-  adminProfile,
-  clearAdminSession,
 };

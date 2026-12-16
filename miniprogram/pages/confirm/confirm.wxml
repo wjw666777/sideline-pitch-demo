@@ -1,108 +1,274 @@
-<view wx:if="{{draft}}" class="page page--plain">
-  <view class="container">
-    <view class="ticket">
-      <view class="ticket__main">
-        <view class="ticket__eyebrow">
-          <text>边线·足球公园</text>
-          <text>{{draft.date}}</text>
+<view wx:if="{{draft}}" class="page page--plain confirm-page">
+  <view class="confirm-content">
+    <view class="confirm-ticket">
+      <view class="confirm-ticket__hero">
+        <view class="confirm-ticket__top">
+          <text class="confirm-ticket__venue">边线·足球公园</text>
+          <text class="confirm-ticket__badge">{{joinedHalf ? '约球' : modeText}}</text>
         </view>
-        <view class="ticket__title">{{draft.pitchName}}</view>
-        <view class="ticket__meta">
-          <view><text>开球时间</text><strong>{{draft.times[0]}}—{{endTime}}</strong></view>
-          <view><text>预约时长</text><strong>{{draft.times.length}} 小时</strong></view>
-          <view><text>建议人数</text><strong>{{draft.pitchCapacity || '-'}} 人</strong></view>
+        <view class="confirm-ticket__identity">
+          <view class="confirm-ticket__code">{{draft.pitchShortName}}</view>
+          <view class="confirm-ticket__copy">
+            <text class="confirm-ticket__eyebrow">已选场地</text>
+            <text class="confirm-ticket__title">七人制灯光场</text>
+            <text class="confirm-ticket__desc">{{draft.area || '50m × 30m'}} · {{draft.pitchCapacity || 14}} 人 / 队</text>
+          </view>
+        </view>
+        <view class="confirm-schedule">
+          <view class="confirm-schedule__item">
+            <text class="confirm-schedule__label">开球时间</text>
+            <text class="confirm-schedule__value confirm-schedule__value--time">{{draft.startTime || draft.times[0]}}<text class="confirm-schedule__dash"> — </text>{{endTime}}</text>
+          </view>
+          <view class="confirm-schedule__item confirm-schedule__item--date">
+            <text class="confirm-schedule__label">预约日期</text>
+            <text class="confirm-schedule__value">{{draft.dateLabel || draft.date}}</text>
+          </view>
         </view>
       </view>
-      <view class="ticket__rule"></view>
-      <view class="ticket__foot">
-        <text>共 {{draft.times.length}} 个连续时段</text>
-        <text class="ticket__amount">{{amountText}}</text>
+
+      <view wx:if="{{joinedHalf}}" class="confirm-booking confirm-booking--joined">
+        <view class="confirm-join__copy">
+          <text class="confirm-join__status">● 可加入约战</text>
+          <text class="confirm-join__title">已有球队预订半场</text>
+          <text class="confirm-join__desc">加入后占用剩余半场，与现有球队组成全场对阵</text>
+        </view>
+        <view class="confirm-join__price">
+          <text>半场费用</text>
+          <strong>{{amountText}}</strong>
+        </view>
+      </view>
+
+      <view wx:else class="confirm-booking">
+        <view class="confirm-booking__head">
+          <text>选择预订方式</text>
+          <text>按球队数量计费</text>
+        </view>
+        <view class="confirm-modes">
+          <button
+            class="confirm-mode {{mode === 'half' ? 'is-active' : ''}}"
+            data-mode="half"
+            bind:tap="switchMode"
+          >
+            <view class="confirm-mode__label"><text>定半场</text><text>1 支球队</text></view>
+            <text class="confirm-mode__price">{{draft.halfPriceText}}</text>
+          </button>
+          <button
+            class="confirm-mode {{mode === 'full' ? 'is-active' : ''}}"
+            data-mode="full"
+            bind:tap="switchMode"
+          >
+            <view class="confirm-mode__label"><text>定全场</text><text>2 支球队</text></view>
+            <text class="confirm-mode__price">{{draft.fullPriceText}}</text>
+          </button>
+        </view>
       </view>
     </view>
 
-    <view class="form-card">
-      <view class="form-card__title">预订人信息</view>
-      <view class="field-row">
-        <label class="field">
-          <text class="field__label">联系人</text>
-          <input class="input" value="{{name}}" maxlength="30" data-field="name" bindinput="input" placeholder="请输入姓名" />
+    <view class="confirm-card">
+      <view class="confirm-card__title">预订人信息</view>
+      <view class="confirm-row">
+        <label class="confirm-field confirm-field--half">
+          <text class="confirm-field__label">联系人</text>
+          <input class="confirm-input" value="{{form.name}}" data-field="name" bindinput="input" maxlength="30" placeholder="请输入联系人" />
         </label>
-        <label class="field">
-          <text class="field__label">手机号</text>
-          <input class="input" value="{{phone}}" maxlength="11" type="number" data-field="phone" bindinput="input" placeholder="用于接收通知" />
+        <label class="confirm-field confirm-field--half">
+          <text class="confirm-field__label">手机号</text>
+          <input class="confirm-input" value="{{form.phone}}" data-field="phone" bindinput="input" type="number" maxlength="11" placeholder="用于接收入场信息" />
         </label>
       </view>
-      <label class="field">
-        <text class="field__label">球队名称（选填）</text>
-        <input class="input" value="{{team}}" maxlength="40" data-field="team" bindinput="input" placeholder="例如：白鹭 FC" />
-      </label>
-      <label class="field">
-        <text class="field__label">给场馆留言（选填）</text>
-        <textarea class="textarea" value="{{note}}" maxlength="300" data-field="note" bindinput="input" placeholder="器材、到场时间等需求" />
+    </view>
+
+    <view class="confirm-card team-card">
+      <view class="team-card__head">
+        <view>
+          <view class="confirm-card__title">{{mode === 'full' ? '主队信息' : '我方球队'}}</view>
+          <text class="team-card__desc">{{mode === 'full' ? '主队资料会显示在满场场次中' : joinedHalf ? '填写资料后加入该半场约战' : '用于约战匹配和现场核对'}}</text>
+        </view>
+        <text class="team-card__badge">{{mode === 'full' ? '主队' : joinedHalf ? '加入约战' : '本场展示'}}</text>
+      </view>
+
+      <view class="confirm-row">
+        <label class="confirm-field confirm-field--team">
+          <text class="confirm-field__label">球队名称</text>
+          <input class="confirm-input" value="{{form.team}}" data-field="team" bindinput="input" maxlength="24" placeholder="例如：白鹭 FC" />
+        </label>
+        <label class="confirm-field confirm-field--count">
+          <text class="confirm-field__label">本队人数（选填）</text>
+          <input class="confirm-input" value="{{form.playerCount}}" data-field="playerCount" bindinput="input" type="number" maxlength="2" placeholder="14" />
+        </label>
+      </view>
+
+      <view class="team-choice">
+        <text class="confirm-field__label">球队水平</text>
+        <view class="level-row">
+          <button
+            wx:for="{{teamLevels}}"
+            wx:key="value"
+            class="level-chip {{form.teamLevel === item.value ? 'is-active' : ''}}"
+            data-team="team"
+            data-value="{{item.value}}"
+            bind:tap="chooseLevel"
+          >
+            <text>{{item.value}}</text>
+            <text>{{item.hint}}</text>
+          </button>
+        </view>
+      </view>
+
+      <view class="team-choice">
+        <text class="confirm-field__label">球衣颜色</text>
+        <view class="jersey-row">
+          <button
+            wx:for="{{jerseyOptions}}"
+            wx:key="value"
+            class="jersey-chip {{form.jerseyColor === item.value ? 'is-active' : ''}}"
+            data-team="team"
+            data-value="{{item.value}}"
+            bind:tap="chooseJersey"
+          >
+            <view class="jersey-chip__dot" style="background:{{item.tone}};"></view>
+            <text>{{item.value}}</text>
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{mode === 'full'}}" class="confirm-card team-card team-card--away">
+      <view class="team-card__head">
+        <view>
+          <view class="confirm-card__title">客队信息</view>
+          <text class="team-card__desc">填写第二支球队，提交后显示为满场双方</text>
+        </view>
+        <text class="team-card__badge team-card__badge--away">客队</text>
+      </view>
+
+      <view class="confirm-row">
+        <label class="confirm-field confirm-field--team">
+          <text class="confirm-field__label">球队名称</text>
+          <input class="confirm-input" value="{{form.team2}}" data-field="team2" bindinput="input" maxlength="24" placeholder="例如：海之星" />
+        </label>
+        <label class="confirm-field confirm-field--count">
+          <text class="confirm-field__label">本队人数（选填）</text>
+          <input class="confirm-input" value="{{form.team2PlayerCount}}" data-field="team2PlayerCount" bindinput="input" type="number" maxlength="2" placeholder="14" />
+        </label>
+      </view>
+
+      <view class="team-choice">
+        <text class="confirm-field__label">球队水平</text>
+        <view class="level-row">
+          <button
+            wx:for="{{teamLevels}}"
+            wx:key="value"
+            class="level-chip {{form.team2Level === item.value ? 'is-active' : ''}}"
+            data-team="team2"
+            data-value="{{item.value}}"
+            bind:tap="chooseLevel"
+          >
+            <text>{{item.value}}</text>
+            <text>{{item.hint}}</text>
+          </button>
+        </view>
+      </view>
+
+      <view class="team-choice">
+        <text class="confirm-field__label">球衣颜色</text>
+        <view class="jersey-row">
+          <button
+            wx:for="{{jerseyOptions}}"
+            wx:key="value"
+            class="jersey-chip {{form.team2JerseyColor === item.value ? 'is-active' : ''}}"
+            data-team="team2"
+            data-value="{{item.value}}"
+            bind:tap="chooseJersey"
+          >
+            <view class="jersey-chip__dot" style="background:{{item.tone}};"></view>
+            <text>{{item.value}}</text>
+          </button>
+        </view>
+      </view>
+
+      <view class="confirm-row team-contact-row">
+        <label class="confirm-field confirm-field--half">
+          <text class="confirm-field__label">客队联系人（选填）</text>
+          <input class="confirm-input" value="{{form.team2ContactName}}" data-field="team2ContactName" bindinput="input" maxlength="20" placeholder="客队联系人" />
+        </label>
+        <label class="confirm-field confirm-field--half">
+          <text class="confirm-field__label">客队手机号（选填）</text>
+          <input class="confirm-input" value="{{form.team2ContactPhone}}" data-field="team2ContactPhone" bindinput="input" type="number" maxlength="11" placeholder="客队手机号" />
+        </label>
+      </view>
+    </view>
+
+    <view class="confirm-card">
+      <label class="confirm-field">
+        <text class="confirm-field__label">给场馆留言（选填）</text>
+        <textarea class="confirm-textarea" value="{{form.note}}" data-field="note" bindinput="input" maxlength="80" placeholder="例如：需要两套训练背心、18:30 到场" />
       </label>
     </view>
 
-    <view wx:if="{{beverages.length}}" class="form-card addon-card">
+    <view wx:if="{{beverages.length}}" class="confirm-card addon-card">
       <view class="addon-head">
         <view>
-          <view class="form-card__title">饮品加购</view>
-          <view class="caption">仅展示场馆置顶饮品，可与场地费一起结算</view>
+          <view class="confirm-card__title">饮品加购</view>
+          <text class="team-card__desc">仅展示场馆置顶饮品，整箱购买并随场地费结算</text>
         </view>
-        <text class="addon-head__badge">{{beverageSelectedCount ? '已选 ' + beverageSelectedCount + ' 项' : '按需加购'}}</text>
+        <text class="team-card__badge">{{beverageSelectedCount ? '已选 ' + beverageSelectedCount + ' 项' : '按需加购'}}</text>
       </view>
-      <view class="addon-list">
-        <view wx:for="{{beverages}}" wx:key="id" class="addon-item">
-          <view class="addon-item__identity">
-            <view class="addon-item__mark">{{item.mark}}</view>
-            <view class="grow">
-              <view class="addon-item__name">{{item.name}}</view>
-              <view class="addon-item__stock">{{item.category}} · 库存 {{item.stock}} 瓶</view>
-            </view>
-          </view>
-          <view class="addon-options">
-            <view class="addon-option {{item.bottleQty ? 'is-selected' : ''}}">
-              <view class="addon-option__copy">
-                <view class="addon-option__title">按瓶</view>
-                <view class="addon-option__price">{{item.bottlePriceText}}/瓶</view>
-              </view>
-              <view class="quantity-control">
-                <button type="button" data-index="{{index}}" data-unit="bottle" data-delta="-1" bind:tap="changeBeverage">−</button>
-                <text>{{item.bottleQty}}</text>
-                <button type="button" data-index="{{index}}" data-unit="bottle" data-delta="1" bind:tap="changeBeverage">＋</button>
-              </view>
-            </view>
-            <view class="addon-option {{item.boxQty ? 'is-selected' : ''}}">
-              <view class="addon-option__copy">
-                <view class="addon-option__title">按箱</view>
-                <view class="addon-option__price">{{item.boxPriceText}}/箱 · {{item.unitsPerBox}}瓶</view>
-              </view>
-              <view class="quantity-control">
-                <button type="button" data-index="{{index}}" data-unit="box" data-delta="-1" bind:tap="changeBeverage">−</button>
-                <text>{{item.boxQty}}</text>
-                <button type="button" data-index="{{index}}" data-unit="box" data-delta="1" bind:tap="changeBeverage">＋</button>
-              </view>
-            </view>
+
+      <view wx:for="{{beverages}}" wx:key="id" class="drink-card">
+        <view class="drink-card__main">
+          <image wx:if="{{item.image}}" class="drink-card__image" src="{{item.image}}" mode="aspectFit" />
+          <view wx:else class="drink-card__mark">{{item.mark}}</view>
+          <view class="drink-card__copy">
+            <text class="drink-card__name">{{item.name}}</text>
+            <text class="drink-card__meta">{{item.category}} · 整箱 {{item.unitsPerBox}} 瓶 · 库存 {{item.stock}} 瓶</text>
+            <text class="drink-card__unit">每箱 {{item.unitsPerBox}} 瓶</text>
           </view>
         </view>
-      </view>
-      <view wx:if="{{beverageSelectedCount}}" class="addon-total">
-        <text>饮品合计</text>
-        <strong>{{beverageTotalText}}</strong>
+        <view class="drink-card__buy {{item.boxQty ? 'is-selected' : ''}}">
+          <view class="drink-card__price">
+            <text>{{item.boxPriceText}}<text class="drink-card__unit-price"> / 箱</text></text>
+            <text>每箱 {{item.unitsPerBox}} 瓶</text>
+          </view>
+          <view class="qty-control">
+            <button class="qty-control__btn" data-index="{{index}}" data-delta="-1" bind:tap="changeBeverage">−</button>
+            <text class="qty-control__value">{{item.boxQty}}</text>
+            <button class="qty-control__btn" data-index="{{index}}" data-delta="1" bind:tap="changeBeverage">＋</button>
+          </view>
+        </view>
       </view>
     </view>
 
-    <view class="notice-banner">
-      <view class="notice-banner__mark">i</view>
-      <text class="grow">{{settings.announcement}}</text>
+    <view class="confirm-card price-card">
+      <view class="confirm-card__title">费用明细</view>
+      <view class="confirm-price-line">
+        <text>{{draft.startTime || draft.times[0]}}—{{endTime}} · {{modeText}}</text>
+        <strong>{{amountText}}</strong>
+      </view>
+      <view class="confirm-price-line">
+        <text>饮品加购</text>
+        <strong>{{beverageTotalText}}</strong>
+      </view>
+      <view class="confirm-price-line confirm-price-line--total">
+        <text>应付金额</text>
+        <strong>{{grandTotalText}}</strong>
+      </view>
+    </view>
+
+    <view class="confirm-notice">
+      <view class="confirm-notice__mark">盾</view>
+      <text>{{settings.announcement}} 开赛前 {{settings.refundHours || 12}} 小时可申请退款，实际支付能力在 Demo 中使用模拟流程。</text>
     </view>
   </view>
 
-  <view class="sticky-bar sticky-bar--plain">
-    <view class="grow">
-      <text class="caption">应付金额</text>
-      <view style="margin-top:5rpx;font-size:38rpx;font-weight:780">{{grandTotalText}}</view>
+  <view class="confirm-footer">
+    <view class="confirm-footer__price">
+      <text>合计</text>
+      <strong>{{grandTotalText}}</strong>
     </view>
-    <button class="btn btn--primary" loading="{{submitting}}" bind:tap="submit">提交订单</button>
+    <button class="btn btn--primary confirm-footer__button" loading="{{submitting}}" bind:tap="submit">
+      提交订单 ›
+    </button>
   </view>
 </view>
 

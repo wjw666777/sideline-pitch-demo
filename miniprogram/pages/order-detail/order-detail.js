@@ -57,11 +57,20 @@ Page({
   },
 
   contact() {
-    wx.showModal({
-      title: "联系边线足球公园",
-      content: "0898-6680 1888\n海南省海口市琼山区滨江路滨江足球馆\n请提前 10 分钟到场领取更衣柜钥匙。",
-      showCancel: false,
-    });
+    util.dialPhone("0898-6680 1888");
+  },
+
+  bookAgain() {
+    const order = this.data.order;
+    if (!order) return;
+    getApp().globalData.bookingSelection = {
+      date: order.date,
+      time: order.startTime,
+      pitchId: order.pitchId,
+      times: [],
+    };
+    getApp().globalData.bookingPreferredTime = order.startTime;
+    util.tab("pages/booking/booking");
   },
 
   backOrders() {
