@@ -10,15 +10,20 @@ Page({
     today: "",
     announcement: "",
     phone: "",
+    statusBarHeight: 20,
+    navBarHeight: 44,
+    headerHeight: 64,
+    capsuleInset: 96,
     facilities: [
-      { mark: "灯", label: "夜间灯光" },
-      { mark: "停", label: "免费停车" },
-      { mark: "浴", label: "更衣淋浴" },
-      { mark: "球", label: "器材租赁" },
+      { icon: "/assets/icons/facility-light.png", label: "夜间灯光" },
+      { icon: "/assets/icons/facility-car.png", label: "免费停车" },
+      { icon: "/assets/icons/facility-shower.png", label: "更衣淋浴" },
+      { icon: "/assets/icons/facility-ball.png", label: "器材租赁" },
     ],
   },
 
   onLoad() {
+    this.initNavigation();
     this.loadData();
   },
 
@@ -29,6 +34,31 @@ Page({
 
   onPullDownRefresh() {
     this.loadData().finally(() => wx.stopPullDownRefresh());
+  },
+
+  initNavigation() {
+    try {
+      const windowInfo = wx.getWindowInfo
+        ? wx.getWindowInfo()
+        : wx.getSystemInfoSync();
+      const menu = wx.getMenuButtonBoundingClientRect();
+      const statusBarHeight = Number(windowInfo.statusBarHeight || 20);
+      const navBarHeight = Math.max(
+        (Number(menu.top) - statusBarHeight) * 2 + Number(menu.height),
+        40
+      );
+      this.setData({
+        statusBarHeight,
+        navBarHeight,
+        headerHeight: statusBarHeight + navBarHeight,
+        capsuleInset: Math.max(
+          Number(windowInfo.windowWidth) - Number(menu.left) + 8,
+          88
+        ),
+      });
+    } catch (error) {
+      this.setData({ statusBarHeight: 20, navBarHeight: 44, headerHeight: 64, capsuleInset: 96 });
+    }
   },
 
   async loadData() {

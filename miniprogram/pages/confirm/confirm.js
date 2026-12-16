@@ -136,7 +136,8 @@ Page({
   chooseJersey(event) {
     const team = event.currentTarget.dataset.team;
     const value = event.currentTarget.dataset.value;
-    this.setData({ [`form.${team}JerseyColor`]: value });
+    const field = team === "team" ? "jerseyColor" : `${team}JerseyColor`;
+    this.setData({ [`form.${field}`]: value });
   },
 
   changeBeverage(event) {

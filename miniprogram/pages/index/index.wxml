@@ -1,4 +1,16 @@
-<view class="page home-page">
+<view class="page home-page" style="padding-top:{{headerHeight}}px;">
+  <view class="home-topbar" style="height:{{headerHeight}}px;padding-top:{{statusBarHeight}}px;">
+    <view class="home-topbar__bar" style="height:{{navBarHeight}}px;padding-right:{{capsuleInset}}px;">
+      <view class="home-topbar__brand">
+        <view class="home-topbar__mark">边线</view>
+        <view class="home-topbar__copy">
+          <text class="home-topbar__name">{{venue ? venue.name : '边线·足球公园'}}</text>
+          <text class="home-topbar__sub">{{venue ? '距你 1.8km · ' + venue.address : '海口市琼山区滨江足球场'}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
   <view wx:if="{{loading}}" class="empty">
     <view class="empty__mark">边</view>
     <view class="empty__title">正在加载场馆</view>
@@ -72,7 +84,7 @@
         </view>
         <view class="home-facilities">
           <view wx:for="{{facilities}}" wx:key="label" class="home-facility">
-            <view class="home-facility__icon">{{item.mark}}</view>
+            <image class="home-facility__icon" src="{{item.icon}}" mode="aspectFit" />
             <text>{{item.label}}</text>
           </view>
         </view>
