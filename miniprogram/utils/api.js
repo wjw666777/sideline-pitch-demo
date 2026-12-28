@@ -4,6 +4,11 @@ function shouldUseCloud() {
   return config.apiMode === "cloud" && Boolean(config.cloudEnvId);
 }
 
+function httpBaseUrl() {
+  const base = config.apiMode === "http" ? config.apiBaseUrl || config.localBaseUrl : config.localBaseUrl;
+  return String(base || "").replace(/\/+$/, "");
+}
+
 function parseResponse(response) {
   const body = response.data || {};
   if (response.statusCode >= 200 && response.statusCode < 300 && body.ok) {
@@ -47,7 +52,7 @@ function request(path, options = {}) {
     }
 
     wx.request({
-      url: `${config.localBaseUrl}/api${path}`,
+      url: `${httpBaseUrl()}/api${path}`,
       method,
       data,
       header: {

@@ -2,7 +2,6 @@
   const root = document.getElementById("admin-root");
   const toastRegion = document.getElementById("toast-region");
   const modalRoot = document.getElementById("modal-root");
-  const AUTH_KEY = "sideline_admin_session";
   const PAGE_META = {
     overview: { label: "运营总览", crumb: "场馆运营 / 今日概览" },
     orders: { label: "订单管理", crumb: "场馆运营 / 订单管理" },
@@ -16,9 +15,14 @@
 
   let orderQuery = "";
   let orderStatus = "all";
+  let orderPage = 1;
+  const ORDER_PAGE_SIZE = 20;
   let userQuery = "";
   let scheduleDate = PitchStore.dateKey(PitchStore.addDays(new Date(), 1));
   let modalConfirmHandler = null;
+  let currentState = null;
+  let renderSeq = 0;
+  let searchTimer = null;
 
   const iconPaths = {
     grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
@@ -81,7 +85,16 @@
   }
 
   function auth() {
-    return sessionStorage.getItem(AUTH_KEY) === "1";
+    return Boolean(AdminAPI.token());
+  }
+
+  function adminName() {
+    const profile = AdminAPI.adminProfile();
+    return (profile && (profile.displayName || profile.username)) || "管理员";
+  }
+
+  function adminInitial() {
+    return adminName().slice(0, 1);
   }
 
   function currentPath() {
@@ -171,21 +184,21 @@
           <div class="login-form-wrap">
             <span class="login-form-wrap__kicker">场馆运营台</span>
             <h2>欢迎回来</h2>
-            <p>登录后台管理场地、订单与排期。演示账号已经填好，直接进入即可。</p>
+            <p>使用云托管后台管理员账号登录，管理场地、订单与排期。</p>
             <form id="admin-login-form">
               <label class="form-field">
                 <span>管理员账号</span>
-                <input name="account" value="admin" autocomplete="username" required />
+                <input name="account" autocomplete="username" required />
               </label>
               <label class="form-field">
                 <span>登录密码</span>
-                <input name="password" type="password" value="123456" autocomplete="current-password" required />
+                <input name="password" type="password" autocomplete="current-password" required />
               </label>
               <button class="primary-button" type="submit">进入运营台 ${icon("arrowRight")}</button>
             </form>
             <div class="demo-account">
               ${icon("shield")}
-              <span>演示账号：admin / 123456<br />所有支付与退款均为本地模拟数据</span>
+              <span>账号由云托管后端环境变量 ADMIN_USERNAME / ADMIN_PASSWORD 配置</span>
             </div>
             <a class="login-back" href="https://sideline-pitch-demo.onrender.com/" target="_blank" rel="noreferrer">${icon("arrowLeft")} 返回用户端首页</a>
           </div>
@@ -194,7 +207,7 @@
   }
 
   function sidebar(state, activePath) {
-    const refunding = state.orders.filter((order) => order.status === "refunding").length;
+    const refunding = Number((state.dashboard && state.dashboard.refunding) || 0);
     const items = [
       ["overview", "运营总览", "grid"],
       ["orders", "订单管理", "receipt", refunding],
@@ -226,9 +239,9 @@
         </nav>
         <div class="sidebar__footer">
           <div class="sidebar-profile">
-            <span class="admin-avatar">周</span>
+            <span class="admin-avatar">${escapeHTML(adminInitial())}</span>
             <div class="sidebar-profile__copy">
-              <strong>周教练</strong>
+              <strong>${escapeHTML(adminName())}</strong>
               <span>场馆管理员</span>
             </div>
             <button type="button" data-admin-action="logout" aria-label="退出登录">${icon("logout")}</button>
@@ -251,7 +264,7 @@
           <a href="https://sideline-pitch-demo.onrender.com/user/index.html" target="_blank" rel="noreferrer">
             ${icon("arrowUpRight")}<span>打开用户端</span>
           </a>
-          <span class="admin-avatar" title="周教练">周</span>
+          <span class="admin-avatar" title="${escapeHTML(adminName())}">${escapeHTML(adminInitial())}</span>
         </div>
       </header>`;
   }
@@ -327,15 +340,18 @@
   }
 
   function renderOverview(state) {
-    const stats = PitchStore.getTodayStats(state);
-    const trend = PitchStore.getWeekTrend(state);
-    const paidRevenue = state.orders
-      .filter((order) => ["paid", "refunding", "completed", "refunded"].includes(order.status))
-      .reduce((sum, order) => sum + order.amount, 0);
+    const dashboard = state.dashboard || {};
+    const stats = {
+      todayOrders: Number(dashboard.todayOrders || 0),
+      revenue: Number(dashboard.revenue || 0),
+      occupancy: Number(dashboard.occupancy || 0),
+      refunding: Number(dashboard.refunding || 0),
+    };
+    const trend = dashboard.trend || [];
+    const paidRevenue = stats.revenue;
     const today = PitchStore.dateKey(new Date());
     const activePitches = state.pitches.filter((pitch) => pitch.status === "active");
-    const heat = state.pitches
-      .map((pitch) => ({ ...pitch, occupancy: pitchOccupancy(state, pitch.id, today) }))
+    const heat = [...(dashboard.heat || [])]
       .sort((a, b) => b.occupancy - a.occupancy)
       .slice(0, 5);
     const sessions = state.orders
@@ -347,17 +363,17 @@
       <div class="page">
         ${pageHead(
           "今日经营",
-          "下午好，周教练",
-          `${state.venue.name}今天有 ${stats.todayOrders} 笔预约订单，场地的夜场正在进入高峰。`,
+          `你好，${adminName()}`,
+          `${state.venue.name}今天有 ${stats.todayOrders} 笔预约订单，实时数据来自云托管数据库。`,
           `<button class="secondary-button" type="button" data-admin-action="refresh">${icon("refresh")} 刷新数据</button>
            <button class="primary-button" type="button" data-admin-nav="schedule">${icon("calendar")} 管理排期</button>`
         )}
 
         <div class="kpi-grid">
           <article class="kpi-card kpi-card--dark">
-            <div class="kpi-label"><span>累计营业额</span><span>Demo 数据</span></div>
+            <div class="kpi-label"><span>累计营业额</span><span>云端实时</span></div>
             <strong class="kpi-value">${PitchStore.money(paidRevenue)}</strong>
-            <div class="kpi-foot"><span class="trend-up">↗ 18.6%</span><span>较上周期</span></div>
+            <div class="kpi-foot"><span>已支付、退款中与已完成订单</span></div>
           </article>
           <article class="kpi-card">
             <div class="kpi-label"><span>今日订单</span><span>实时</span></div>
@@ -379,7 +395,7 @@
         <div class="dashboard-grid">
           <section class="panel">
             <div class="panel__head">
-              <div><h2>近七日营收趋势</h2><p>按预约日期统计本地演示订单</p></div>
+              <div><h2>近七日营收趋势</h2><p>按预约日期统计云端订单</p></div>
               <button class="secondary-button" type="button" data-admin-nav="orders">查看订单</button>
             </div>
             <div class="chart-wrap">${buildTrendChart(trend)}</div>
@@ -398,7 +414,7 @@
                       <span class="heat-row__value">${pitch.occupancy}%</span>
                     </div>`
                 )
-                .join("")}
+                .join("") || `<div class="empty-table">今日暂无场地热度数据</div>`}
             </div>
           </section>
         </div>
@@ -440,26 +456,7 @@
   }
 
   function filteredOrders(state) {
-    const query = orderQuery.trim().toLowerCase();
-    return state.orders
-      .filter((order) => {
-        const matchStatus =
-          orderStatus === "all" ||
-          (orderStatus === "closed"
-            ? ["cancelled", "refunded"].includes(order.status)
-            : order.status === orderStatus);
-        const haystack = [
-          order.orderNo,
-          order.customer.name,
-          order.customer.phone,
-          order.customer.team,
-          order.pitchName,
-        ]
-          .join(" ")
-          .toLowerCase();
-        return matchStatus && (!query || haystack.includes(query));
-      })
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return ((state.ordersPage && state.ordersPage.items) || []).slice();
   }
 
   function orderRowActions(order) {
@@ -477,8 +474,18 @@
   }
 
   function renderOrders(state) {
-    const orders = filteredOrders(state);
-    const refunding = state.orders.filter((order) => order.status === "refunding").length;
+    const page = state.ordersPage || { items: [], total: 0, page: 1, limit: ORDER_PAGE_SIZE };
+    const orders = page.items || [];
+    const refunding = Number((state.dashboard && state.dashboard.refunding) || 0);
+    const totalPages = Math.max(Math.ceil(page.total / page.limit), 1);
+    const pageButtons = Array.from({ length: totalPages }, (_, index) => index + 1)
+      .filter((number) => number === 1 || number === totalPages || Math.abs(number - page.page) <= 1)
+      .map((number, index, list) => {
+        const prev = list[index - 1];
+        const gap = prev && number - prev > 1 ? `<span class="table-muted">…</span>` : "";
+        return `${gap}<button class="${number === page.page ? "is-active" : ""}" type="button" data-admin-action="order-page" data-page="${number}" ${number === page.page ? "disabled" : ""}>${number}</button>`;
+      })
+      .join("");
     return `
       <div class="page">
         ${pageHead(
@@ -555,8 +562,12 @@
             </table>
           </div>
           <div class="table-footer">
-            <span>共 ${orders.length} 笔订单</span>
-            <div class="pagination"><button class="is-active" type="button">1</button></div>
+            <span>共 ${page.total} 笔订单</span>
+            <div class="pagination">
+              <button type="button" data-admin-action="order-page" data-page="${Math.max(page.page - 1, 1)}" ${page.page <= 1 ? "disabled" : ""}>上一页</button>
+              ${pageButtons}
+              <button type="button" data-admin-action="order-page" data-page="${Math.min(page.page + 1, totalPages)}" ${page.page >= totalPages ? "disabled" : ""}>下一页</button>
+            </div>
           </div>
         </section>
       </div>`;
@@ -779,7 +790,7 @@
               <label class="form-field"><span>场馆名称</span><input name="name" value="${escapeHTML(state.venue.name)}" required /></label>
               <label class="form-field"><span>宣传语</span><input name="slogan" value="${escapeHTML(state.venue.slogan)}" required /></label>
               <label class="form-field"><span>客服电话</span><input name="phone" value="${escapeHTML(state.venue.phone)}" required /></label>
-              <label class="form-field"><span>用户端距离文案</span><input name="distance" value="${escapeHTML(state.venue.distance)}" required /></label>
+              <label class="form-field"><span>用户端距离文案</span><input name="distance" value="${escapeHTML(state.venue.distance)}" readonly /></label>
               <label class="form-field full"><span>场馆地址</span><input name="address" value="${escapeHTML(state.venue.address)}" required /></label>
               <label class="form-field"><span>开始营业</span><input name="openTime" type="time" value="${escapeHTML(state.venue.openTime)}" required /></label>
               <label class="form-field"><span>结束营业</span><input name="closeTime" type="time" value="${escapeHTML(state.venue.closeTime)}" required /></label>
@@ -805,7 +816,7 @@
         ${pageHead(
           "球友运营",
           "用户管理",
-          `当前 Demo 共 ${state.users.length} 位预约用户，累计消费 ${PitchStore.money(totalSpend)}。`,
+          `当前共 ${state.users.length} 位预约用户，累计消费 ${PitchStore.money(totalSpend)}。`,
           `<button class="secondary-button" type="button" data-admin-action="export-users">${icon("download")} 导出用户</button>`
         )}
         <div class="kpi-grid" style="margin-bottom:13px">
@@ -877,22 +888,34 @@
             <div class="form-actions"><button class="primary-button" type="submit">保存预约规则</button></div>
           </form>
 
-          <section class="panel settings-card">
-            <h2>Demo 数据说明</h2>
-            <p>两端共享浏览器本地数据。修改排期、订单或规则后，用户端刷新即可看到同步结果。</p>
-            <div class="detail-list" style="margin-top:0">
-              <div class="detail-list__row"><span>场馆</span><strong>${escapeHTML(state.venue.name)}</strong></div>
-              <div class="detail-list__row"><span>场地数量</span><strong>${state.pitches.length} 片</strong></div>
-              <div class="detail-list__row"><span>未来排期</span><strong>7 天</strong></div>
-              <div class="detail-list__row"><span>存储方式</span><strong>浏览器 localStorage</strong></div>
-              <div class="detail-list__row"><span>最后更新</span><strong>${PitchStore.formatDateTime(state.updatedAt)}</strong></div>
-            </div>
-            <div class="danger-zone">
-              <h3>重置演示数据</h3>
-              <p>恢复初始场馆、排期、用户和订单。所有演示期间创建或修改的数据都会被清除。</p>
-              <button class="secondary-button" type="button" data-admin-action="reset-data">${icon("refresh")} 重置全部数据</button>
-            </div>
-          </section>
+          <div style="display:grid;gap:13px;align-content:start">
+            <section class="panel settings-card">
+              <h2>修改管理员密码</h2>
+              <p>需验证当前密码；环境变量 ADMIN_PASSWORD 仅在首次初始化时生效，之后不会再覆盖此处修改的密码。</p>
+              <form id="password-form">
+                <div class="settings-grid">
+                  <label class="form-field full"><span>当前密码</span><input name="currentPassword" type="password" autocomplete="current-password" required /></label>
+                  <label class="form-field full"><span>新密码</span><input name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="64" placeholder="8-64 位，同时包含字母和数字" required /></label>
+                  <label class="form-field full"><span>确认新密码</span><input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="64" required /></label>
+                </div>
+                <div class="form-actions"><button class="primary-button" type="submit">修改密码</button></div>
+              </form>
+            </section>
+            <section class="panel settings-card">
+              <h2>云端数据说明</h2>
+              <p>后台通过云端 API 读写 MySQL，与小程序端数据实时一致。</p>
+              <div class="detail-list" style="margin-top:0">
+                <div class="detail-list__row"><span>场馆</span><strong>${escapeHTML(state.venue.name)}</strong></div>
+                <div class="detail-list__row"><span>场地数量</span><strong>${state.pitches.length} 片</strong></div>
+                <div class="detail-list__row"><span>未来排期</span><strong>16 天</strong></div>
+                <div class="detail-list__row"><span>存储方式</span><strong>MySQL 数据库</strong></div>
+                <div class="detail-list__row"><span>最后刷新</span><strong>${PitchStore.formatDateTime(state.updatedAt)}</strong></div>
+              </div>
+              <div class="detail-list" style="margin-top:18px">
+                <div class="detail-list__row"><span>API 地址</span><strong>${escapeHTML((window.SIDELINE_ADMIN_CONFIG || {}).apiBase || "同域 /api")}</strong></div>
+              </div>
+            </section>
+          </div>
         </div>
       </div>`;
   }
@@ -911,15 +934,54 @@
     return (pages[path] || renderOverview)(state);
   }
 
-  function render() {
+  function renderError(message) {
+    root.innerHTML = `
+      <div class="login-layout">
+        <section class="login-panel" style="width:100%">
+          <div class="login-form-wrap">
+            <span class="login-form-wrap__kicker">加载失败</span>
+            <h2>无法读取后台数据</h2>
+            <p>${escapeHTML(message || "请检查网络或 API 地址配置")}</p>
+            <button class="primary-button" type="button" data-admin-action="refresh">${icon("refresh")} 重新加载</button>
+          </div>
+        </section>
+      </div>`;
+  }
+
+  async function render() {
+    const seq = ++renderSeq;
     if (!auth()) {
+      currentState = null;
       renderLogin();
       document.title = "边线球场 · 登录运营台";
       return;
     }
     const path = currentPath();
-    const state = PitchStore.load();
     const scrollY = window.scrollY;
+    let state;
+    try {
+      state = await AdminAPI.loadState({
+        scheduleDate,
+        orderStatus,
+        orderSearch: orderQuery,
+        orderPage,
+        orderLimit: ORDER_PAGE_SIZE,
+        userSearch: userQuery,
+      });
+    } catch (error) {
+      if (seq !== renderSeq) return;
+      if (error.status === 401) {
+        renderLogin();
+        document.title = "边线球场 · 登录运营台";
+        toast(error.message || "登录已失效，请重新登录", "error");
+        return;
+      }
+      renderError(error.message);
+      toast(error.message, "error");
+      return;
+    }
+    if (seq !== renderSeq) return;
+    currentState = state;
     root.innerHTML = `
       <div class="admin-shell">
         ${sidebar(state, path)}
@@ -930,6 +992,24 @@
       </div>`;
     document.title = `边线球场 · ${PAGE_META[path].label}`;
     requestAnimationFrame(() => window.scrollTo(0, scrollY));
+  }
+
+  function exportCsv(filename, headers, rows) {
+    const escapeCell = (value) => {
+      const text = String(value ?? "");
+      return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+    };
+    const content = [headers, ...rows]
+      .map((row) => row.map(escapeCell).join(","))
+      .join("\r\n");
+    const blob = new Blob([`\uFEFF${content}`], { type: "text/csv;charset=utf-8" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(link.href);
   }
 
   function toast(message, type = "success") {
@@ -973,8 +1053,8 @@
   }
 
   function openPitchModal(pitchId) {
-    const state = PitchStore.load();
-    const pitch = state.pitches.find((item) => item.id === pitchId);
+    const state = currentState;
+    const pitch = state?.pitches.find((item) => item.id === pitchId);
     if (!pitch) return;
     modalRoot.innerHTML = `
       <div class="modal-backdrop" data-admin-close="true">
@@ -991,7 +1071,8 @@
               <label class="form-field"><span>建议人数</span><input name="capacity" type="number" min="2" max="30" value="${pitch.capacity}" required /></label>
               <label class="form-field"><span>场地尺寸</span><input name="area" value="${escapeHTML(pitch.area)}" required /></label>
               <label class="form-field"><span>运营状态</span><select name="status"><option value="active" ${pitch.status === "active" ? "selected" : ""}>营业中</option><option value="maintenance" ${pitch.status === "maintenance" ? "selected" : ""}>维护中</option></select></label>
-              <label class="form-field full"><span>草皮与场地特征</span><input name="surface" value="${escapeHTML(pitch.surface)}" required /></label>
+              <label class="form-field"><span>草皮与场地特征</span><input name="surface" value="${escapeHTML(pitch.surface)}" required /></label>
+              <label class="form-field full"><span>场地区位特征</span><input name="feature" value="${escapeHTML(pitch.feature || "")}" /></label>
             </div>
             <div class="modal-actions"><button class="secondary-button" type="button" data-admin-action="close-modal">取消</button><button class="primary-button" type="submit">保存场地</button></div>
           </form>
@@ -1000,7 +1081,7 @@
   }
 
   function openBeverageModal(beverageId = "") {
-    const state = PitchStore.load();
+    const state = currentState || { beverages: [] };
     const beverage = beverageId
       ? (state.beverages || []).find((item) => item.id === beverageId)
       : null;
@@ -1066,9 +1147,26 @@
     return `<button class="primary-button" type="button" data-admin-action="close-drawer">关闭</button>`;
   }
 
-  function openOrderDrawer(orderId) {
-    const state = PitchStore.load();
-    const order = state.orders.find((item) => item.id === orderId);
+  async function openOrderDrawer(orderId) {
+    let order = (currentState?.orders || []).find((item) => item.id === orderId)
+      || (currentState?.ordersPage?.items || []).find((item) => item.id === orderId);
+    try {
+      const data = await AdminAPI.getOrder(orderId);
+      order = {
+        ...data,
+        times: [data.startTime],
+        customer: {
+          ...(data.customer || {}),
+          name: (data.customer && data.customer.name) || "微信球友",
+          phone: (data.customer && data.customer.phone) || "",
+        },
+      };
+    } catch (error) {
+      if (!order) {
+        toast(error.message, "error");
+        return;
+      }
+    }
     if (!order) return;
     modalRoot.innerHTML = `
       <div class="drawer-backdrop" data-admin-close="true">
@@ -1099,7 +1197,7 @@
             <section class="detail-list">
               <h3>联系与订单信息</h3>
               <div class="detail-list__row"><span>手机号</span><strong>${escapeHTML(order.customer.phone)}</strong></div>
-              <div class="detail-list__row"><span>支付方式</span><strong>${escapeHTML(order.paymentMethod)}</strong></div>
+              <div class="detail-list__row"><span>支付方式</span><strong>${escapeHTML(order.paymentMethod || "未支付")}</strong></div>
               <div class="detail-list__row"><span>订单来源</span><strong>${escapeHTML(order.source)}</strong></div>
               <div class="detail-list__row"><span>预约时段</span><strong>${order.times.join(" / ")}</strong></div>
               ${teamsForOrder(order)
@@ -1139,7 +1237,8 @@
   }
 
   function openUserModal(userId) {
-    const state = PitchStore.load();
+    const state = currentState;
+    if (!state) return;
     const user = state.users.find((item) => item.id === userId);
     if (!user) return;
     const orders = state.orders.filter((order) => order.customer.phone === user.phone);
@@ -1167,7 +1266,9 @@
   }
 
   function openRefundModal(orderId) {
-    const order = PitchStore.load().orders.find((item) => item.id === orderId);
+    const order =
+      (currentState?.orders || []).find((item) => item.id === orderId) ||
+      (currentState?.ordersPage?.items || []).find((item) => item.id === orderId);
     if (!order) return;
     modalRoot.innerHTML = `
       <div class="modal-backdrop" data-admin-close="true">
@@ -1188,7 +1289,7 @@
       </div>`;
   }
 
-  function handleRootClick(event) {
+  async function handleRootClick(event) {
     const nav = event.target.closest("[data-admin-nav]");
     if (nav) {
       closeModal();
@@ -1202,17 +1303,17 @@
     const action = target.dataset.adminAction;
 
     if (action === "refresh") {
+      await render();
       toast("数据已刷新");
-      render();
       return;
     }
     if (action === "logout") {
       openConfirm({
         title: "退出运营台？",
-        message: "退出后需要重新输入演示账号才能进入。",
+        message: "退出后需要重新输入管理员账号密码才能进入。",
         confirmText: "退出登录",
         onConfirm: () => {
-          sessionStorage.removeItem(AUTH_KEY);
+          AdminAPI.clearSession();
           closeModal();
           location.hash = "login";
           render();
@@ -1222,26 +1323,37 @@
     }
     if (action === "order-status") {
       orderStatus = target.dataset.status;
-      render();
+      orderPage = 1;
+      await render();
+      return;
+    }
+    if (action === "order-page") {
+      const nextPage = Number(target.dataset.page || 1);
+      if (nextPage === orderPage) return;
+      orderPage = Math.max(nextPage, 1);
+      await render();
       return;
     }
     if (action === "view-refunds") {
       orderStatus = "refunding";
+      orderPage = 1;
       if (location.hash === "#orders") render();
       else location.hash = "orders";
       return;
     }
     if (action === "schedule-date") {
       scheduleDate = target.dataset.date;
-      render();
+      await render();
       return;
     }
     if (action === "toggle-slot") {
       const { date, pitch, time } = target.dataset;
       try {
-        const slot = PitchStore.toggleSlot(date, pitch, time);
-        toast(slot.status === "closed" ? `${pitch} ${time} 已关闭` : `${pitch} ${time} 已开放`);
-        render();
+        const slot = await AdminAPI.toggleSlot({ date, pitchId: pitch, startTime: time });
+        toast(
+          slot.status === "closed" ? `${pitch} ${time} 已关闭` : `${pitch} ${time} 已开放`
+        );
+        await render();
       } catch (error) {
         toast(error.message, "error");
       }
@@ -1252,23 +1364,25 @@
         title: "关闭夜间空场？",
         message: `将 ${PitchStore.shortDate(scheduleDate)} 20:00 之后所有空闲时段设为关闭，用户端会立即停止售卖。`,
         confirmText: "确认关闭",
-        onConfirm: () => {
-          const state = PitchStore.load();
-          let count = 0;
-          state.pitches
-            .filter((pitch) => pitch.status === "active")
-            .forEach((pitch) => {
-              ["20:00", "21:00"].forEach((time) => {
+        onConfirm: async () => {
+          try {
+            const state = currentState;
+            let count = 0;
+            for (const pitch of state.pitches.filter((item) => item.status === "active")) {
+              for (const time of ["20:00", "21:00"]) {
                 const slot = state.schedule[scheduleDate]?.[pitch.id]?.[time];
-                if (slot?.status === "available" && !isPast(scheduleDate, time)) {
-                  PitchStore.toggleSlot(scheduleDate, pitch.id, time);
+                if (slot?.rawStatus === "available" && !isPast(scheduleDate, time)) {
+                  await AdminAPI.toggleSlot({ date: scheduleDate, pitchId: pitch.id, startTime: time });
                   count += 1;
                 }
-              });
-            });
-          closeModal();
-          toast(`已关闭 ${count} 个夜间空场`);
-          render();
+              }
+            }
+            closeModal();
+            toast(`已关闭 ${count} 个夜间空场`);
+            await render();
+          } catch (error) {
+            toast(error.message, "error");
+          }
         },
       });
       return;
@@ -1276,24 +1390,27 @@
     if (action === "open-closed-slots") {
       openConfirm({
         title: "恢复关闭时段？",
-        message: `将 ${PitchStore.shortDate(scheduleDate)} 所有后台关闭且未过期的时段时间重新开放。`,
+        message: `将 ${PitchStore.shortDate(scheduleDate)} 所有后台关闭且未过期的时段重新开放。`,
         confirmText: "恢复开放",
-        onConfirm: () => {
-          const state = PitchStore.load();
-          let count = 0;
-          state.pitches
-            .filter((pitch) => pitch.status === "active")
-            .forEach((pitch) => {
-              Object.entries(state.schedule[scheduleDate]?.[pitch.id] || {}).forEach(([time, slot]) => {
-                if (slot.status === "closed" && !isPast(scheduleDate, time)) {
-                  PitchStore.toggleSlot(scheduleDate, pitch.id, time);
+        onConfirm: async () => {
+          try {
+            const state = currentState;
+            let count = 0;
+            for (const pitch of state.pitches.filter((item) => item.status === "active")) {
+              const slots = state.schedule[scheduleDate]?.[pitch.id] || {};
+              for (const [time, slot] of Object.entries(slots)) {
+                if (slot.rawStatus === "closed" && !isPast(scheduleDate, time)) {
+                  await AdminAPI.toggleSlot({ date: scheduleDate, pitchId: pitch.id, startTime: time });
                   count += 1;
                 }
-              });
-            });
-          closeModal();
-          toast(`已恢复 ${count} 个关闭时段`);
-          render();
+              }
+            }
+            closeModal();
+            toast(`已恢复 ${count} 个关闭时段`);
+            await render();
+          } catch (error) {
+            toast(error.message, "error");
+          }
         },
       });
       return;
@@ -1303,14 +1420,26 @@
       return;
     }
     if (action === "toggle-pitch") {
-      const state = PitchStore.load();
-      const pitch = state.pitches.find((item) => item.id === target.dataset.pitch);
+      const state = currentState;
+      const pitch = state?.pitches.find((item) => item.id === target.dataset.pitch);
       if (!pitch) return;
-      PitchStore.updatePitch(pitch.id, {
-        status: pitch.status === "active" ? "maintenance" : "active",
-      });
-      toast(pitch.status === "active" ? "场地已设为维护" : "场地已恢复营业");
-      render();
+      const nextStatus = pitch.status === "active" ? "maintenance" : "active";
+      try {
+        await AdminAPI.updatePitch(pitch.id, {
+          name: pitch.name,
+          type: pitch.type || "",
+          surface: pitch.surface,
+          area: pitch.area,
+          feature: pitch.feature || "",
+          basePrice: pitch.basePrice,
+          capacity: pitch.capacity,
+          status: nextStatus,
+        });
+        toast(pitch.status === "active" ? "场地已设为维护" : "场地已恢复营业");
+        await render();
+      } catch (error) {
+        toast(error.message, "error");
+      }
       return;
     }
     if (action === "add-beverage") {
@@ -1323,9 +1452,9 @@
     }
     if (action === "toggle-beverage") {
       try {
-        const beverage = PitchStore.toggleBeverage(target.dataset.beverage);
-        toast(beverage.active ? "饮品已上架" : "饮品已下架");
-        render();
+        const result = await AdminAPI.toggleBeverage(target.dataset.beverage);
+        toast(result.active ? "饮品已上架" : "饮品已下架");
+        await render();
       } catch (error) {
         toast(error.message, "error");
       }
@@ -1333,40 +1462,41 @@
     }
     if (action === "toggle-beverage-pin") {
       try {
-        const beverage = PitchStore.toggleBeveragePin(target.dataset.beverage);
-        toast(beverage.pinned ? "饮品已置顶" : "已取消置顶");
-        render();
+        const result = await AdminAPI.toggleBeveragePin(target.dataset.beverage);
+        toast(result.pinned ? "饮品已置顶" : "已取消置顶");
+        await render();
       } catch (error) {
         toast(error.message, "error");
       }
       return;
     }
     if (action === "view-order") {
-      openOrderDrawer(target.dataset.order);
+      await openOrderDrawer(target.dataset.order);
       return;
     }
     if (action === "confirm-payment") {
       try {
-        PitchStore.payOrder(target.dataset.order);
+        await AdminAPI.confirmPayment(target.dataset.order);
         closeModal();
         toast("已确认支付，时段锁定为已预订");
-        render();
+        await render();
       } catch (error) {
         toast(error.message, "error");
       }
       return;
     }
     if (action === "complete-order") {
+      const orderId = target.dataset.order;
       openConfirm({
         title: "完成订单核销？",
         message: "核销后订单将变为已完成，不能再撤销。",
         confirmText: "确认核销",
-        onConfirm: () => {
+        onConfirm: async () => {
           try {
-            PitchStore.completeOrder(target.dataset.order);
+            await AdminAPI.completeOrder(orderId);
             closeModal();
             toast("订单已核销");
-            render();
+            await render();
           } catch (error) {
             toast(error.message, "error");
           }
@@ -1375,16 +1505,17 @@
       return;
     }
     if (action === "cancel-order") {
+      const orderId = target.dataset.order;
       openConfirm({
         title: "取消这笔订单？",
         message: "已支付订单将由管理员直接退款，并释放对应预约时段。",
         confirmText: "确认取消",
-        onConfirm: () => {
+        onConfirm: async () => {
           try {
-            PitchStore.cancelOrder(target.dataset.order, "admin");
+            await AdminAPI.cancelOrder(orderId);
             closeModal();
             toast("订单已取消并释放时段");
-            render();
+            await render();
           } catch (error) {
             toast(error.message, "error");
           }
@@ -1398,10 +1529,15 @@
     }
     if (action === "approve-refund" || action === "reject-refund") {
       const approve = action === "approve-refund";
-      PitchStore.resolveRefund(target.dataset.order, approve);
-      closeModal();
-      toast(approve ? "退款已通过，时段已释放" : "退款申请已拒绝");
-      render();
+      try {
+        if (approve) await AdminAPI.approveRefund(target.dataset.order);
+        else await AdminAPI.rejectRefund(target.dataset.order);
+        closeModal();
+        toast(approve ? "退款已通过，时段已释放" : "退款申请已拒绝");
+        await render();
+      } catch (error) {
+        toast(error.message, "error");
+      }
       return;
     }
     if (action === "view-user") {
@@ -1409,25 +1545,32 @@
       return;
     }
     if (action === "export-orders") {
-      toast(`已导出 ${filteredOrders(PitchStore.load()).length} 笔演示订单`);
+      exportCsv(
+        `sideline-orders-${PitchStore.dateKey(new Date())}.csv`,
+        ["订单号", "预约人", "手机号", "球队", "场地", "日期", "时段", "金额", "状态"],
+        filteredOrders(currentState).map((order) => [
+          order.orderNo,
+          order.customer.name,
+          order.customer.phone,
+          orderTeamNames(order),
+          order.pitchName,
+          `${order.date} ${order.startTime}-${order.endTime}`,
+          order.startTime,
+          order.amount,
+          statusLabel(order.status),
+        ])
+      );
+      toast(`已导出当前页 ${filteredOrders(currentState).length} 笔订单`);
       return;
     }
     if (action === "export-users") {
-      toast(`已导出 ${PitchStore.load().users.length} 位演示用户`);
-      return;
-    }
-    if (action === "reset-data") {
-      openConfirm({
-        title: "重置全部演示数据？",
-        message: "场馆、排期、订单和用户都会恢复到初始状态。该操作无法撤销。",
-        confirmText: "确认重置",
-        onConfirm: () => {
-          PitchStore.reset();
-          closeModal();
-          toast("演示数据已重置");
-          render();
-        },
-      });
+      const users = currentState?.users || [];
+      exportCsv(
+        `sideline-users-${PitchStore.dateKey(new Date())}.csv`,
+        ["用户", "手机号", "累计订场", "累计消费", "加入时间"],
+        users.map((user) => [user.name, user.phone, user.orders, user.spend, user.joined])
+      );
+      toast(`已导出 ${users.length} 位用户`);
       return;
     }
     if (action === "close-drawer" || action === "close-modal") {
@@ -1435,30 +1578,35 @@
       return;
     }
     if (action === "confirm-modal" && modalConfirmHandler) {
-      modalConfirmHandler();
+      await modalConfirmHandler();
     }
   }
 
   root.addEventListener("click", handleRootClick);
 
+  function refocusSearch(id) {
+    requestAnimationFrame(() => {
+      const input = document.getElementById(id);
+      input?.focus();
+      input?.setSelectionRange(input.value.length, input.value.length);
+    });
+  }
+
   root.addEventListener("input", (event) => {
     if (event.target.id === "order-search") {
       orderQuery = event.target.value;
-      render();
-      requestAnimationFrame(() => {
-        const input = document.getElementById("order-search");
-        input?.focus();
-        input?.setSelectionRange(input.value.length, input.value.length);
-      });
+      orderPage = 1;
+      window.clearTimeout(searchTimer);
+      searchTimer = window.setTimeout(() => {
+        render().then(() => refocusSearch("order-search"));
+      }, 320);
     }
     if (event.target.id === "user-search") {
       userQuery = event.target.value;
-      render();
-      requestAnimationFrame(() => {
-        const input = document.getElementById("user-search");
-        input?.focus();
-        input?.setSelectionRange(input.value.length, input.value.length);
-      });
+      window.clearTimeout(searchTimer);
+      searchTimer = window.setTimeout(() => {
+        render().then(() => refocusSearch("user-search"));
+      }, 320);
     }
   });
 
@@ -1485,38 +1633,45 @@
     reader.readAsDataURL(file);
   });
 
-  document.addEventListener("submit", (event) => {
+  document.addEventListener("submit", async (event) => {
     if (event.target.id === "admin-login-form") {
       event.preventDefault();
       const data = new FormData(event.target);
-      if (data.get("account") === "admin" && data.get("password") === "123456") {
-        sessionStorage.setItem(AUTH_KEY, "1");
+      const button = event.target.querySelector('button[type="submit"]');
+      if (button) button.disabled = true;
+      try {
+        await AdminAPI.login(String(data.get("account") || "").trim(), String(data.get("password") || ""));
         location.hash = "overview";
-        render();
+        await render();
         toast("登录成功");
-      } else {
-        toast("账号或密码不正确，演示账号为 admin / 123456", "error");
+      } catch (error) {
+        toast(error.message || "登录失败", "error");
+      } finally {
+        if (button) button.disabled = false;
       }
+      return;
     }
     if (event.target.id === "pitch-form") {
       event.preventDefault();
       const data = new FormData(event.target);
       try {
-        PitchStore.updatePitch(event.target.dataset.pitchId, {
+        await AdminAPI.updatePitch(event.target.dataset.pitchId, {
           name: String(data.get("name")),
           type: String(data.get("type")),
           basePrice: Number(data.get("basePrice")),
           capacity: Number(data.get("capacity")),
           area: String(data.get("area")),
+          feature: String(data.get("feature") || ""),
           status: String(data.get("status")),
           surface: String(data.get("surface")),
         });
         closeModal();
         toast("场地配置已保存");
-        render();
+        await render();
       } catch (error) {
         toast(error.message, "error");
       }
+      return;
     }
     if (event.target.id === "beverage-form") {
       event.preventDefault();
@@ -1532,50 +1687,80 @@
       };
       try {
         const beverageId = event.target.dataset.beverageId;
-        if (beverageId) PitchStore.updateBeverage(beverageId, payload);
-        else PitchStore.createBeverage(payload);
+        if (beverageId) await AdminAPI.updateBeverage(beverageId, payload);
+        else await AdminAPI.createBeverage(payload);
         closeModal();
         toast(beverageId ? "饮品信息已更新" : "饮品已新增");
-        render();
+        await render();
       } catch (error) {
         toast(error.message, "error");
       }
+      return;
     }
     if (event.target.id === "venue-form") {
       event.preventDefault();
       const data = new FormData(event.target);
-      PitchStore.updateVenue({
-        name: String(data.get("name")),
-        slogan: String(data.get("slogan")),
-        phone: String(data.get("phone")),
-        distance: String(data.get("distance")),
-        address: String(data.get("address")),
-        openTime: String(data.get("openTime")),
-        closeTime: String(data.get("closeTime")),
-        description: String(data.get("description")),
-      });
-      toast("场馆信息已保存并同步");
-      render();
+      try {
+        await AdminAPI.updateVenue({
+          name: String(data.get("name")),
+          slogan: String(data.get("slogan")),
+          phone: String(data.get("phone")),
+          address: String(data.get("address")),
+          openTime: String(data.get("openTime")),
+          closeTime: String(data.get("closeTime")),
+          description: String(data.get("description")),
+        });
+        toast("场馆信息已保存并同步");
+        await render();
+      } catch (error) {
+        toast(error.message, "error");
+      }
+      return;
     }
     if (event.target.id === "settings-form") {
       event.preventDefault();
       const data = new FormData(event.target);
-      PitchStore.updateSettings({
-        minDuration: Number(data.get("minDuration")),
-        maxDuration: Number(data.get("maxDuration")),
-        refundHours: Number(data.get("refundHours")),
-        autoCancelMinutes: Number(data.get("autoCancelMinutes")),
-        maxPinnedBeverages: Math.max(Number(data.get("maxPinnedBeverages") || 3), 1),
-        announcement: String(data.get("announcement")),
-        servicePhone: String(data.get("servicePhone")),
-        allowMultipleHours: data.get("allowMultipleHours") === "on",
-      });
-      toast("预约规则已保存");
-      render();
+      try {
+        await AdminAPI.updateSettings({
+          minDuration: Number(data.get("minDuration")),
+          maxDuration: Number(data.get("maxDuration")),
+          refundHours: Number(data.get("refundHours")),
+          autoCancelMinutes: Number(data.get("autoCancelMinutes")),
+          maxPinnedBeverages: Math.max(Number(data.get("maxPinnedBeverages") || 3), 1),
+          announcement: String(data.get("announcement")),
+          servicePhone: String(data.get("servicePhone")),
+          allowMultipleHours: data.get("allowMultipleHours") === "on",
+        });
+        toast("预约规则已保存");
+        await render();
+      } catch (error) {
+        toast(error.message, "error");
+      }
+      return;
+    }
+    if (event.target.id === "password-form") {
+      event.preventDefault();
+      const data = new FormData(event.target);
+      const currentPassword = String(data.get("currentPassword") || "");
+      const newPassword = String(data.get("newPassword") || "");
+      const confirmPassword = String(data.get("confirmPassword") || "");
+      if (newPassword !== confirmPassword) {
+        toast("两次输入的新密码不一致", "error");
+        return;
+      }
+      try {
+        await AdminAPI.changePassword({ currentPassword, newPassword });
+        AdminAPI.clearSession();
+        location.hash = "login";
+        await render();
+        toast("密码已修改，请使用新密码重新登录");
+      } catch (error) {
+        toast(error.message, "error");
+      }
     }
   });
 
-  modalRoot.addEventListener("click", (event) => {
+  modalRoot.addEventListener("click", async (event) => {
     if (event.target.dataset.adminClose === "true" || event.target.closest(".drawer-backdrop") === event.target) {
       closeModal();
       return;
@@ -1589,19 +1774,19 @@
       return;
     }
     if (action === "confirm-modal" && modalConfirmHandler) {
-      modalConfirmHandler();
+      await modalConfirmHandler();
       return;
     }
     if (action === "view-order") {
-      openOrderDrawer(target.dataset.order);
+      await openOrderDrawer(target.dataset.order);
       return;
     }
     if (action === "confirm-payment") {
       try {
-        PitchStore.payOrder(target.dataset.order);
+        await AdminAPI.confirmPayment(target.dataset.order);
         closeModal();
         toast("已确认支付");
-        render();
+        await render();
       } catch (error) {
         toast(error.message, "error");
       }
@@ -1613,12 +1798,12 @@
         title: "完成订单核销？",
         message: "核销后订单将变为已完成。",
         confirmText: "确认核销",
-        onConfirm: () => {
+        onConfirm: async () => {
           try {
-            PitchStore.completeOrder(id);
+            await AdminAPI.completeOrder(id);
             closeModal();
             toast("订单已核销");
-            render();
+            await render();
           } catch (error) {
             toast(error.message, "error");
           }
@@ -1632,12 +1817,12 @@
         title: "取消这笔订单？",
         message: "已支付订单将直接退款并释放时段。",
         confirmText: "确认取消",
-        onConfirm: () => {
+        onConfirm: async () => {
           try {
-            PitchStore.cancelOrder(id, "admin");
+            await AdminAPI.cancelOrder(id);
             closeModal();
             toast("订单已取消");
-            render();
+            await render();
           } catch (error) {
             toast(error.message, "error");
           }
@@ -1651,10 +1836,15 @@
     }
     if (action === "approve-refund" || action === "reject-refund") {
       const approve = action === "approve-refund";
-      PitchStore.resolveRefund(target.dataset.order, approve);
-      closeModal();
-      toast(approve ? "退款已通过" : "退款申请已拒绝");
-      render();
+      try {
+        if (approve) await AdminAPI.approveRefund(target.dataset.order);
+        else await AdminAPI.rejectRefund(target.dataset.order);
+        closeModal();
+        toast(approve ? "退款已通过" : "退款申请已拒绝");
+        await render();
+      } catch (error) {
+        toast(error.message, "error");
+      }
     }
   });
 
@@ -1663,12 +1853,6 @@
   });
 
   window.addEventListener("hashchange", render);
-  window.addEventListener("pitch-store-change", () => {
-    if (!modalRoot.childElementCount) render();
-  });
-  window.addEventListener("storage", () => {
-    if (!modalRoot.childElementCount) render();
-  });
 
   render();
 })();

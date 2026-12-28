@@ -483,7 +483,7 @@
   }
 
   function renderBookingLegacy(route, state) {
-    const dates = dateChoices(state, 7);
+    const dates = dateChoices(state, 14);
     let date = route.params.get("date") || PitchStore.dateKey(new Date());
     if (!state.schedule[date]) date = dates[0].key;
     if (bookingSelection.date !== date) {
@@ -703,7 +703,7 @@
   }
 
   function renderBookingLegacyTimeRows(route, state) {
-    const dates = dateChoices(state, 7);
+    const dates = dateChoices(state, 14);
     let date = route.params.get("date") || PitchStore.dateKey(new Date());
     if (!state.schedule[date]) date = dates[0].key;
     bookingSelection.date = date;
@@ -837,7 +837,7 @@
   }
 
   function renderBooking(route, state) {
-    const dates = dateChoices(state, 7);
+    const dates = dateChoices(state, 14);
     let date = route.params.get("date") || PitchStore.dateKey(new Date());
     if (!state.schedule[date]) date = dates[0].key;
     bookingSelection.date = date;

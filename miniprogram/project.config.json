@@ -1,5 +1,5 @@
 {
-  "appid": "touristappid",
+  "appid": "wx07e2c66d726d888c",
   "projectname": "sideline-pitch-booking",
   "description": "边线·足球公园订场系统（微信小程序 P0 Demo）",
   "miniprogramRoot": "",
@@ -39,7 +39,11 @@
       "ignore": [],
       "disablePlugins": [],
       "outputPath": ""
-    }
+    },
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "localPlugins": false,
+    "condition": false
   },
   "condition": {},
   "packOptions": {

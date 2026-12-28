@@ -7,3 +7,5 @@
 node_modules/
 miniprogram/project.private.config.json
 __pycache__/
+
+deploy/mysql-data/

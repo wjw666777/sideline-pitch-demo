@@ -64,6 +64,39 @@ router.get(
   })
 );
 
+// 修改管理员密码：必须校验当前密码；环境变量 ADMIN_PASSWORD 只在首次初始化写库，后台修改后以数据库为准。
+router.post(
+  "/password",
+  asyncHandler(async (req, res) => {
+    const currentPassword = String(req.body.currentPassword || "");
+    const newPassword = String(req.body.newPassword || "");
+    if (!currentPassword || !newPassword) {
+      throw new ApiError(400, "VALIDATION_ERROR", "请输入当前密码和新密码");
+    }
+    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,64}$/.test(newPassword)) {
+      throw new ApiError(400, "VALIDATION_ERROR", "新密码需为 8-64 位，且同时包含字母和数字");
+    }
+    if (newPassword === currentPassword) {
+      throw new ApiError(400, "VALIDATION_ERROR", "新密码不能与当前密码相同");
+    }
+    const pool = await getPool();
+    const [rows] = await pool.query(
+      "SELECT * FROM admin_users WHERE id = ? AND enabled = 1 LIMIT 1",
+      [req.admin.sub]
+    );
+    const user = rows[0];
+    if (!user || !(await bcrypt.compare(currentPassword, user.password_hash))) {
+      throw new ApiError(400, "PASSWORD_INCORRECT", "当前密码不正确");
+    }
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await pool.query("UPDATE admin_users SET password_hash = ? WHERE id = ?", [
+      passwordHash,
+      user.id,
+    ]);
+    ok(res, { updated: true });
+  })
+);
+
 async function releaseOrderSlots(connection, orderId) {
   await connection.query(
     "DELETE FROM order_slots WHERE order_id = ?",

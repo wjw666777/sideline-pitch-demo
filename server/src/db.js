@@ -337,6 +337,7 @@ async function seedData(connection = pool) {
     );
   }
 
+  // ADMIN_PASSWORD 只用于首次初始化管理员记录；已存在时不覆盖，后续改密由后台接口维护。
   const adminPassword = process.env.ADMIN_PASSWORD || "change-me";
   const passwordHash = await bcrypt.hash(adminPassword, 10);
   await connection.query(

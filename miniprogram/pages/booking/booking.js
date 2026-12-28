@@ -98,7 +98,7 @@ Page({
   async loadPage() {
     this.setData({ loading: true });
     try {
-      const rows = await api.get("/public/dates", { days: 7 });
+      const rows = await api.get("/public/dates", { days: 14 });
       const dates = rows.map((item) => ({
         ...item,
         ...util.dateParts(item.date),
