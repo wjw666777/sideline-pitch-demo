@@ -50,5 +50,29 @@
       </view>
       <text class="menu__arrow">›</text>
     </button>
+    <button class="menu__item" bind:tap="openLegal" data-type="agreement">
+      <view class="menu__icon">协</view>
+      <view class="menu__content">
+        <view class="menu__text">用户协议</view>
+        <view class="menu__extra">服务条款与使用规范</view>
+      </view>
+      <text class="menu__arrow">›</text>
+    </button>
+    <button class="menu__item" bind:tap="openLegal" data-type="privacy">
+      <view class="menu__icon">私</view>
+      <view class="menu__content">
+        <view class="menu__text">隐私政策</view>
+        <view class="menu__extra">个人信息收集与保护</view>
+      </view>
+      <text class="menu__arrow">›</text>
+    </button>
+    <button class="menu__item" bind:tap="openLegal" data-type="refund">
+      <view class="menu__icon">退</view>
+      <view class="menu__content">
+        <view class="menu__text">退款规则</view>
+        <view class="menu__extra">退款申请与审核说明</view>
+      </view>
+      <text class="menu__arrow">›</text>
+    </button>
   </view>
 </view>

@@ -1,0 +1,28 @@
+.legal {
+  padding-top: 28rpx;
+  padding-bottom: 60rpx;
+}
+
+.legal-head {
+  margin-bottom: 22rpx;
+  padding: 0 8rpx;
+}
+
+.legal-title {
+  color: #10261d;
+  font-size: 42rpx;
+  font-weight: 800;
+}
+
+.legal-updated {
+  margin-top: 10rpx;
+  color: #6f786f;
+  font-size: 22rpx;
+}
+
+.legal-p {
+  margin-top: 14rpx;
+  color: #3c4a42;
+  font-size: 26rpx;
+  line-height: 1.75;
+}

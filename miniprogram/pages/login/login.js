@@ -23,6 +23,14 @@ Page({
     }
   },
 
+  openAgreement() {
+    util.go("pages/legal/legal", { type: "agreement" });
+  },
+
+  openPrivacy() {
+    util.go("pages/legal/legal", { type: "privacy" });
+  },
+
   input(event) {
     this.setData({ [event.currentTarget.dataset.field]: event.detail.value });
   },

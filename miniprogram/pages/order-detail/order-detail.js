@@ -4,7 +4,6 @@ const util = require("../../utils/util");
 Page({
   data: {
     order: null,
-    qr: [],
   },
 
   async onLoad(options) {
@@ -21,7 +20,6 @@ Page({
       this.orderId = id;
       this.setData({
         order: util.orderView(order),
-        qr: util.qrCells(order.orderNo),
       });
     } catch (error) {
       util.toast(error.message || "订单加载失败", "error");

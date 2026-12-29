@@ -8,7 +8,8 @@
     "pages/payment/payment",
     "pages/success/success",
     "pages/order-detail/order-detail",
-    "pages/login/login"
+    "pages/login/login",
+    "pages/legal/legal"
   ],
   "window": {
     "navigationBarBackgroundColor": "#0e4634",

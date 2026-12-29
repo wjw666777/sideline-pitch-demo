@@ -1289,6 +1289,35 @@
       </div>`;
   }
 
+  function openVerifyModal(orderId) {
+    const order =
+      (currentState?.orders || []).find((item) => item.id === orderId) ||
+      (currentState?.ordersPage?.items || []).find((item) => item.id === orderId);
+    if (!order) return;
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" data-admin-close="true">
+        <section class="modal-panel" role="dialog" aria-modal="true">
+          <div class="modal-panel__head">
+            <div><h2>核销订单</h2><p>${escapeHTML(order.orderNo)} · 请输入用户小程序订单详情中的 6 位核销码</p></div>
+            <button class="icon-button" type="button" data-admin-action="close-modal" aria-label="关闭">${icon("x")}</button>
+          </div>
+          <form id="verify-form" data-order-id="${escapeHTML(order.id)}">
+            <div class="venue-form-grid">
+              <label class="form-field full">
+                <span>核销码</span>
+                <input name="verifyCode" inputmode="numeric" maxlength="6" placeholder="请输入 6 位数字核销码" autocomplete="off" required />
+              </label>
+            </div>
+            <div class="modal-actions">
+              <button class="secondary-button" type="button" data-admin-action="close-modal">取消</button>
+              <button class="primary-button" type="submit">确认核销</button>
+            </div>
+          </form>
+        </section>
+      </div>`;
+    modalRoot.querySelector('input[name="verifyCode"]')?.focus();
+  }
+
   async function handleRootClick(event) {
     const nav = event.target.closest("[data-admin-nav]");
     if (nav) {
@@ -1486,22 +1515,7 @@
       return;
     }
     if (action === "complete-order") {
-      const orderId = target.dataset.order;
-      openConfirm({
-        title: "完成订单核销？",
-        message: "核销后订单将变为已完成，不能再撤销。",
-        confirmText: "确认核销",
-        onConfirm: async () => {
-          try {
-            await AdminAPI.completeOrder(orderId);
-            closeModal();
-            toast("订单已核销");
-            await render();
-          } catch (error) {
-            toast(error.message, "error");
-          }
-        },
-      });
+      openVerifyModal(target.dataset.order);
       return;
     }
     if (action === "cancel-order") {
@@ -1738,6 +1752,20 @@
       }
       return;
     }
+    if (event.target.id === "verify-form") {
+      event.preventDefault();
+      const data = new FormData(event.target);
+      const verifyCode = String(data.get("verifyCode") || "").trim();
+      try {
+        await AdminAPI.completeOrder(event.target.dataset.orderId, { verifyCode });
+        closeModal();
+        toast("订单已核销");
+        await render();
+      } catch (error) {
+        toast(error.message, "error");
+      }
+      return;
+    }
     if (event.target.id === "password-form") {
       event.preventDefault();
       const data = new FormData(event.target);
@@ -1793,22 +1821,7 @@
       return;
     }
     if (action === "complete-order") {
-      const id = target.dataset.order;
-      openConfirm({
-        title: "完成订单核销？",
-        message: "核销后订单将变为已完成。",
-        confirmText: "确认核销",
-        onConfirm: async () => {
-          try {
-            await AdminAPI.completeOrder(id);
-            closeModal();
-            toast("订单已核销");
-            await render();
-          } catch (error) {
-            toast(error.message, "error");
-          }
-        },
-      });
+      openVerifyModal(target.dataset.order);
       return;
     }
     if (action === "cancel-order") {

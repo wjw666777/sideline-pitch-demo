@@ -8,6 +8,7 @@ const {
   ok,
   optionalString,
   normalizeOrder,
+  verificationCode,
   localDateKey,
 } = require("../lib");
 
@@ -334,9 +335,17 @@ router.post(
   "/orders/:id/complete",
   asyncHandler(async (req, res) => {
     const pool = await getPool();
+    const order = await adminOrder(req.params.id);
+    if (order.status !== "paid") {
+      throw new ApiError(409, "ORDER_STATUS_INVALID", "只有待使用订单可以核销");
+    }
+    const provided = String(req.body.verifyCode || "").trim();
+    if (!provided || provided !== verificationCode(order)) {
+      throw new ApiError(400, "VERIFY_CODE_INVALID", "核销码不正确");
+    }
     const [result] = await pool.query(
       "UPDATE orders SET status = 'completed' WHERE id = ? AND status = 'paid'",
-      [req.params.id]
+      [order.id]
     );
     if (!result.affectedRows) throw new ApiError(409, "ORDER_STATUS_INVALID", "只有待使用订单可以核销");
     ok(res, normalizeOrder(await adminOrder(req.params.id)));

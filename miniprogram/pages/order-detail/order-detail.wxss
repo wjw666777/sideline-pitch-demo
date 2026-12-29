@@ -31,3 +31,23 @@
   font-size: 21rpx;
   line-height: 1.45;
 }
+
+.verify-card {
+  text-align: center;
+}
+
+.verify-code {
+  margin-top: 18rpx;
+  color: #0e4634;
+  font-size: 72rpx;
+  font-weight: 800;
+  letter-spacing: 16rpx;
+  font-variant-numeric: tabular-nums;
+}
+
+.verify-tip {
+  margin-top: 14rpx;
+  color: #6f786f;
+  font-size: 22rpx;
+  line-height: 1.6;
+}

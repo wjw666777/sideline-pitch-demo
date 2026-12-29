@@ -7,6 +7,7 @@ const {
   requirePhone,
   localDateKey,
   normalizeOrder,
+  verificationCode,
 } = require("../src/lib");
 const {
   sessionsForDate,
@@ -112,4 +113,12 @@ test("normalizes team profiles into a mini-program order", () => {
   assert.equal(order.teams.length, 2);
   assert.equal(order.customer.team, "白鹭 FC & 海之星");
   assert.equal(order.amount, 720);
+});
+
+test("derives a stable 6-digit order verification code", () => {
+  const order = { id: "order-1", order_no: "SID202612290001" };
+  const first = verificationCode(order);
+  assert.match(first, /^\d{6}$/);
+  assert.equal(verificationCode(order), first);
+  assert.notEqual(verificationCode({ ...order, id: "order-2" }), first);
 });

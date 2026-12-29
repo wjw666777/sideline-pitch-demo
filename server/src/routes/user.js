@@ -15,9 +15,64 @@ const {
   normalizeOrder,
 } = require("../lib");
 const { normalizeMode, normalizeTeams, normalizeBookingTime } = require("../booking");
-const { requireUser } = require("../auth");
+const { requireUser, signUserToken, findOrCreateUser } = require("../auth");
 
 const router = express.Router();
+
+// 用 wx.login 的 code 调微信 jscode2session 换 openid，并签发用户 JWT。
+async function exchangeWechatCode(code) {
+  const appid = process.env.WX_APPID || process.env.MP_APPID;
+  const secret = process.env.WX_APPSECRET || process.env.MP_APPSECRET;
+  if (!appid || !secret) {
+    throw new ApiError(503, "WX_LOGIN_NOT_CONFIGURED", "服务端未配置微信登录（WX_APPID / WX_APPSECRET）");
+  }
+  const url = `https://api.weixin.qq.com/sns/jscode2session?appid=${encodeURIComponent(
+    appid
+  )}&secret=${encodeURIComponent(secret)}&js_code=${encodeURIComponent(
+    code
+  )}&grant_type=authorization_code`;
+  let response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  } catch (error) {
+    throw new ApiError(502, "WX_LOGIN_FAILED", "微信登录服务暂不可用，请稍后重试");
+  }
+  let data;
+  try {
+    data = await response.json();
+  } catch (error) {
+    data = {};
+  }
+  if (!data.openid) {
+    console.warn("wx-login failed:", data.errcode, data.errmsg || "");
+    const detail = [data.errcode, data.errmsg].filter(Boolean).join(" ");
+    throw new ApiError(
+      401,
+      "WX_LOGIN_FAILED",
+      detail ? `微信登录失败：${detail}` : "微信登录失败，请重试"
+    );
+  }
+  return data;
+}
+
+router.post(
+  "/auth/wx-login",
+  asyncHandler(async (req, res) => {
+    const code = String(req.body.code || "").trim();
+    if (!code) throw new ApiError(400, "VALIDATION_ERROR", "缺少微信登录 code");
+    const session = await exchangeWechatCode(code);
+    const user = await findOrCreateUser({
+      openid: session.openid,
+      unionid: session.unionid || null,
+      nickname: "微信球友",
+    });
+    ok(res, {
+      token: signUserToken(user),
+      user: { id: user.id, nickname: user.nickname, phone: user.phone || "" },
+    });
+  })
+);
+
 router.use(requireUser);
 
 async function getRules(connection) {

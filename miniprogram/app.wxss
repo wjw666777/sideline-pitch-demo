@@ -1096,22 +1096,6 @@ image {
   font-size: 28rpx;
 }
 
-.qr {
-  display: grid;
-  width: 220rpx;
-  height: 220rpx;
-  grid-template-columns: repeat(11, 1fr);
-  grid-template-rows: repeat(11, 1fr);
-  gap: 2rpx;
-  border: 16rpx solid #fff;
-  border-radius: 18rpx;
-  background: #fff;
-}
-
-.qr__cell.is-dark {
-  background: #10261d;
-}
-
 .login-panel {
   margin-top: 180rpx;
   border-radius: 36rpx;

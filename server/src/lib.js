@@ -167,7 +167,18 @@ function normalizeOrder(row) {
     refundId: row.refund_id || null,
     refundStatus: row.refund_status || null,
     refundReason: row.refund_reason || null,
+    verifyCode: verificationCode(row),
   };
+}
+
+// 入场核销码由订单 ID + 订单号通过 HMAC 派生，无需额外存储，后台核销时用同一算法校验。
+function verificationCode(order) {
+  const secret = process.env.JWT_SECRET || "sideline-verify-dev";
+  const digest = crypto
+    .createHmac("sha256", secret)
+    .update(`verify:${order.id}:${order.order_no || order.orderNo || ""}`)
+    .digest();
+  return String((digest.readUInt32BE(0) % 900000) + 100000);
 }
 
 module.exports = {
@@ -187,4 +198,5 @@ module.exports = {
   isPastDate,
   normalizeTeams,
   normalizeOrder,
+  verificationCode,
 };

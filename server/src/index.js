@@ -19,9 +19,15 @@ app.use(
     crossOriginResourcePolicy: false,
   })
 );
+const allowedOrigins = String(process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((item) => item.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: true,
+    // 生产环境默认不放开跨域（后台与 API 同域）；如需独立后台域名，通过 CORS_ORIGINS 配置白名单。
+    origin: allowedOrigins.length ? allowedOrigins : process.env.NODE_ENV !== "production",
     credentials: false,
     allowedHeaders: [
       "Content-Type",

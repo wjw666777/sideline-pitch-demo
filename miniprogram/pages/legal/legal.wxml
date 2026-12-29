@@ -1,0 +1,12 @@
+<view class="page page--plain">
+  <view class="container legal">
+    <view class="legal-head">
+      <view class="legal-title">{{title}}</view>
+      <view class="legal-updated">更新日期：{{updated}}</view>
+    </view>
+    <view wx:for="{{sections}}" wx:key="heading" class="form-card">
+      <view class="form-card__title">{{item.heading}}</view>
+      <view wx:for="{{item.paragraphs}}" wx:for-item="text" wx:key="*this" class="legal-p">{{text}}</view>
+    </view>
+  </view>
+</view>

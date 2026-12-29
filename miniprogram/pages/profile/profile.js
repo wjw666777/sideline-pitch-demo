@@ -37,4 +37,8 @@ Page({
   contact() {
     util.dialPhone("0898-6680 1888");
   },
+
+  openLegal(event) {
+    util.go("pages/legal/legal", { type: event.currentTarget.dataset.type || "agreement" });
+  },
 });

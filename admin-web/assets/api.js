@@ -288,8 +288,11 @@
     getOrder: (id) => request(`/api/admin/orders/${encodeURIComponent(id)}`),
     confirmPayment: (id) =>
       request(`/api/admin/orders/${encodeURIComponent(id)}/confirm-payment`, { method: "POST" }),
-    completeOrder: (id) =>
-      request(`/api/admin/orders/${encodeURIComponent(id)}/complete`, { method: "POST" }),
+    completeOrder: (id, payload) =>
+      request(`/api/admin/orders/${encodeURIComponent(id)}/complete`, {
+        method: "POST",
+        body: payload || {},
+      }),
     cancelOrder: (id) =>
       request(`/api/admin/orders/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
     approveRefund: (orderId) =>

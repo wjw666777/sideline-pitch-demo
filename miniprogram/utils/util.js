@@ -12,7 +12,7 @@ const STATUS_TEXT = {
 
 const STATUS_DESC = {
   pending: "请在倒计时结束前完成支付",
-  paid: "入场时出示订单二维码",
+  paid: "入场时出示 6 位核销码",
   completed: "这场球已经顺利结束",
   refunding: "运营人员正在处理退款",
   refunded: "退款已完成，时段已释放",
@@ -147,33 +147,6 @@ function orderView(order) {
   };
 }
 
-function qrCells(seedText) {
-  const isFinder = (row, col, originRow, originCol) => {
-    const r = row - originRow;
-    const c = col - originCol;
-    if (r < 0 || r > 2 || c < 0 || c > 2) return null;
-    return r === 0 || r === 2 || c === 0 || c === 2 || (r === 1 && c === 1);
-  };
-  const seed = String(seedText)
-    .split("")
-    .reduce((sum, character, index) => sum + character.charCodeAt(0) * (index + 3), 17);
-  const cells = [];
-  for (let row = 0; row < 11; row += 1) {
-    for (let col = 0; col < 11; col += 1) {
-      const finders = [
-        isFinder(row, col, 0, 0),
-        isFinder(row, col, 0, 8),
-        isFinder(row, col, 8, 0),
-      ].filter((value) => value !== null);
-      const dark = finders.length
-        ? finders.some(Boolean)
-        : (row * 13 + col * 7 + seed) % 11 < 5;
-      cells.push({ dark });
-    }
-  }
-  return cells;
-}
-
 function toast(title, type = "success") {
   wx.showToast({
     title,
@@ -287,7 +260,6 @@ module.exports = {
   jerseyTone,
   slotView,
   orderView,
-  qrCells,
   toast,
   confirm,
   loading,
