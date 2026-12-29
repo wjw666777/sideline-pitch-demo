@@ -90,7 +90,7 @@ pipeline {
             ssh $SSH_OPTS "$SSH_TARGET" "test -w $ADMIN_ROOT || { echo '$ADMIN_ROOT 需要 ubuntu 可写权限'; exit 1; }; find $ADMIN_ROOT -mindepth 1 -maxdepth 1 -exec rm -rf {} +"
 
             tar -C admin-web --exclude='node_modules' -czf - . \
-              | ssh $SSH_OPTS "$SSH_TARGET" "tar -xzf - -C $ADMIN_ROOT"
+              | ssh $SSH_OPTS "$SSH_TARGET" "umask 022 && tar -xzf - -C $ADMIN_ROOT && chmod -R u=rwX,go=rX $ADMIN_ROOT"
           '''
         }
       }
