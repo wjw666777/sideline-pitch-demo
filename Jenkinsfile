@@ -45,9 +45,6 @@ pipeline {
     }
 
     stage('Deploy Backend') {
-      when {
-        branch 'master'
-      }
       steps {
         withCredentials([
           sshUserPrivateKey(
@@ -76,9 +73,6 @@ pipeline {
     }
 
     stage('Deploy Admin Web') {
-      when {
-        branch 'master'
-      }
       steps {
         withCredentials([
           sshUserPrivateKey(
@@ -103,9 +97,6 @@ pipeline {
     }
 
     stage('Health Check') {
-      when {
-        branch 'master'
-      }
       steps {
         withCredentials([
           sshUserPrivateKey(
