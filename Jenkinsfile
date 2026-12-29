@@ -75,6 +75,33 @@ pipeline {
       }
     }
 
+    stage('Deploy Admin Web') {
+      when {
+        branch 'master'
+      }
+      steps {
+        withCredentials([
+          sshUserPrivateKey(
+            credentialsId: 'tencent-lighthouse-ssh',
+            keyFileVariable: 'SSH_KEY',
+            usernameVariable: 'SSH_USER'
+          )
+        ]) {
+          sh '''
+            set -e
+            SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+            SSH_TARGET="$SSH_USER@$SERVER_HOST"
+            ADMIN_ROOT="/var/www/sideline-admin"
+
+            ssh $SSH_OPTS "$SSH_TARGET" "test -w $ADMIN_ROOT || { echo '$ADMIN_ROOT 需要 ubuntu 可写权限'; exit 1; }; find $ADMIN_ROOT -mindepth 1 -maxdepth 1 -exec rm -rf {} +"
+
+            tar -C admin-web --exclude='node_modules' -czf - . \
+              | ssh $SSH_OPTS "$SSH_TARGET" "tar -xzf - -C $ADMIN_ROOT"
+          '''
+        }
+      }
+    }
+
     stage('Health Check') {
       when {
         branch 'master'
@@ -91,6 +118,7 @@ pipeline {
             set -e
             SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
             ssh $SSH_OPTS "$SSH_USER@$SERVER_HOST" "curl -fsS http://127.0.0.1:3100/api/public/health"
+            ssh $SSH_OPTS "$SSH_USER@$SERVER_HOST" "curl -fsS -o /dev/null -w 'admin_http=%{http_code}\\n' http://127.0.0.1/"
           '''
         }
       }
